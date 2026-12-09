@@ -99,3 +99,5 @@ With every new switch off, V12 matches V11 exactly (same state hash after a seed
 - **Tested:** FFT round-trip 1e-15; free packet width error 0.04%, energy drift 2e-13; harmonic well matches theory; sub-barrier tunnelling matches analytic order of magnitude; double-slit fringe spacing within 2%; Born χ²/dof 0.91.
 - **Limits:** above-barrier packet transmission (0.53) is below plane-wave theory (0.67) — energy spread and incomplete exit, E-40; noise fit parameter errors up to ~13% / −33% on synthetic data; Wyman fit is an approximation of the CIE tables; rainbow ignores diffraction; real camera files and device browsers not tested; Canvas 2D (GPU renderer is V13).
 - Register `v1.5` (148 formulas; E-39, E-40).
+
+- **Colour (V12):** the interface is now graphite with a cyan accent (the earlier gold was inherited from v7, not chosen). Gold stays only where it is content: the sun, embers, the emblem scene, and lighting-grade names. Reason: a neutral interface does not bias colour judgement, and gold no longer competes with the physics colours.
