@@ -11977,7 +11977,8 @@
         '<button id="afExport" style="margin-top:8px;width:100%">Export fire log (CSV)</button>' +
         '<div id="afFireStatus" style="margin-top:6px;color:#91a8b3">off</div>';
       var $a = function (id) { return document.getElementById(id); };
-      var world = null, fire = null, on = false, acc = 0, lastTs = null, frames = 0, rows = [], recording = false;
+      var world = null, fire = null, on = false, acc = 0, lastTs = null, frames = 0, rows = [], recording = false, msgUntil = 0;
+      function say(t) { $a('afFireStatus').textContent = t; msgUntil = Date.now() + 5000; }   // a message stays 5 s, then the live status returns
 
       function windU() {
         if (!$a('afWind').checked) return 0;
@@ -12050,13 +12051,20 @@
       $a('afSrcX').addEventListener('input', function (e) { $a('afSrcXO').textContent = e.target.value; });
       $a('afSrcH').addEventListener('input', function (e) { $a('afSrcHO').textContent = e.target.value; });
       $a('afLightS').addEventListener('input', function (e) { $a('afLightO').textContent = e.target.value + '%'; });
+      // Save through the viewer's downloads capability (a plain download link does nothing in the artifact viewer).
+      async function saveCsv(text, n) {
+        var dl = null;
+        try { if (window.claude && window.claude.use) dl = await window.claude.use('downloads'); } catch (e) { dl = null; }
+        if (!dl) { say('download not available in this view'); return; }
+        try { await dl.save({ filename: 'fire-log-sample.csv', data: new Blob([text], { type: 'text/csv' }) }); say('saved ' + n + ' rows (SAMPLE data)'); }
+        catch (e) { say('save not completed: ' + (e && e.message ? e.message : 'declined')); }
+      }
       $a('afExport').addEventListener('click', function () {
         if (!world) { $a('afFireStatus').textContent = 'turn the fire on first'; return; }
         if (!recording) { rows = []; recording = true; $a('afExport').textContent = 'Stop and download CSV'; return; }
         recording = false; $a('afExport').textContent = 'Export fire log (CSV)';
-        var blob = new Blob(['t_s,fuel,parcels,flames,flameHeight,leanX\n' + rows.join('\n') + '\n'], { type: 'text/csv' });
-        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'fire-log-sample.csv'; a.click();
-        $a('afFireStatus').textContent = 'exported ' + rows.length + ' rows (SAMPLE data)';
+        var csv = 't_s,fuel,parcels,flames,flameHeight,leanX\n' + rows.join('\n') + '\n';
+        saveCsv(csv, rows.length);
       });
 
       var _mainAF = mainLoop;
@@ -12067,7 +12075,7 @@
           sync();
           stepTo(ts);
           draw(document.getElementById('canvasNear'));
-          if (++frames % 15 === 0) $a('afFireStatus').textContent =
+          if (++frames % 15 === 0 && Date.now() >= msgUntil) $a('afFireStatus').textContent =
             'parcels ' + fire.p.length + ' · fuel ' + fire.fuel.toFixed(2) + ' · wind ' + windU().toFixed(0) + ' px/s · flicker ' + fire.base.flickerHz + ' Hz (sample)';
         } catch (err) { $a('afFireStatus').textContent = 'error: ' + err.message; }
       };
