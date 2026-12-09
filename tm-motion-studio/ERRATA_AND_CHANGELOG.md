@@ -37,3 +37,21 @@ Open items are listed in the workbook’s `Errata` sheet (E-05, E-15, E-16, E-18
 - **Unchanged:** every other v7 module, material, tool and renderer; no SI aerodynamic mode; no experimental validation.
 - **Verified:** at default settings V8 reproduces v7 mesh motion exactly (0 px difference over 1,200 substeps); drag, clock and stress cases as listed in the workbook’s `Verification_Log`; 720-button click-through shows 0 page errors in v7 and V8. Not visually reviewed.
 - v1.0 of the register is kept unchanged; v1.1 supersedes it.
+
+## V9 (`think_mechanics_motion_visual_fx_studio_v9.html`)
+**AI removed.** MediaPipe cutout, Local GPU Neural Forge (depth/mask server and .PLY generator) and the neural overrides are gone; the classical built-in subject cutout stays. Maps are identical to V8 in every mode.
+
+**TM Core drawer** (button, bottom right). Observes and records; it does not change the simulation at default settings.
+- **Scenario:** seed + control settings + timed events. Record, replay, copy/download/load JSON, five recipes, and a self-check. The same scenario gives the same state at any frame rate on the same browser engine.
+- **Units:** an assumed scale (stage width or "current gravity = 9.81") turns pixel values into SI readouts, each labelled with its class and register row.
+- **Materials:** cards with provenance. Reference values only where a source is recorded (the glass reference pane); soft-body presets are now read from this library (same numbers).
+- **Events:** impact, crack web, fragments, debris, release, reset — each with its cause and a templated "why".
+- **Trust:** clock, mesh stability, drag step size, strobing risk, shatter momentum balance, calibration and seed status.
+
+**One intended behaviour change:** silk-cloth wind and the "wave" force field used the wall clock inside the physics step; they now use simulated time. Silk-cloth motion differs from V8 by up to 0.83 px over 600 steps.
+
+**Verified** (headless Chromium, synthetic clock): seeding is behaviour-preserving (identical hashes for glass, gel and ferrofluid); a recorded session replays to the same hash at 60/30/144/24/90 Hz, in the real loop, and in a fresh page; recipes are history-independent; 756 button clicks give 0 page errors.
+
+**Not covered:** pointer drag, follow-cursor force, vortex pull, grab-and-pin and live video are not replayable (flagged in the recording). Visual randomness is not seeded. Hashes are per browser engine. Only the Events tab was inspected visually. Not yet done: offline build, SI drag mode, material wiring beyond soft presets, event graph that drives the sim.
+
+Register: `Motion_Studio_Formula_Register_v1.2.xlsx` records V9 (E-29 to E-31). v1.0 and v1.1 are kept.

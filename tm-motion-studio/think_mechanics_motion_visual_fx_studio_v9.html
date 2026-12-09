@@ -113,6 +113,34 @@
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* TM V9 core drawer (self-contained: does not depend on Tailwind) */
+    #tmCore { position: fixed; right: 12px; bottom: 12px; z-index: 9000; font: 12px/1.4 Inter, system-ui, sans-serif; color: #f7f4ee; }
+    #tmCore .tm-toggle { display: block; margin-left: auto; background: #eab308; color: #0b0a09; border: 0; border-radius: 10px; padding: 7px 12px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
+    #tmCore .tm-panel { width: min(400px, 92vw); max-height: 72vh; margin-top: 8px; background: #141210; border: 1px solid #574d40; border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.65); display: flex; flex-direction: column; overflow: hidden; }
+    #tmCore .tm-panel[hidden] { display: none; }
+    #tmCore .tm-tabs { display: flex; gap: 2px; padding: 6px; background: #0c0b0a; border-bottom: 1px solid #332d26; overflow-x: auto; }
+    #tmCore .tm-tabs button { background: transparent; color: #cbc3b8; border: 0; border-radius: 8px; padding: 5px 9px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+    #tmCore .tm-tabs button.on { background: #eab308; color: #0b0a09; }
+    #tmCore .tm-body { padding: 10px; overflow-y: auto; }
+    #tmCore .tm-note { color: #a3998c; margin: 0 0 8px; }
+    #tmCore .tm-warn { color: #fbbf24; margin: 8px 0 0; }
+    #tmCore .tm-row { display: flex; gap: 6px; margin: 0 0 8px; align-items: center; flex-wrap: wrap; }
+    #tmCore .tm-row label { color: #cbc3b8; min-width: 64px; }
+    #tmCore button, #tmCore input, #tmCore select, #tmCore textarea { font: inherit; }
+    #tmCore .tm-row button, #tmCore .tm-row select, #tmCore .tm-row input { background: #1d1a16; color: #f7f4ee; border: 1px solid #574d40; border-radius: 8px; padding: 5px 9px; }
+    #tmCore .tm-row input { width: 130px; }
+    #tmCore .tm-row button { cursor: pointer; }
+    #tmCore .tm-row button:disabled { opacity: .4; cursor: default; }
+    #tmCore .tm-row button.tm-hot { background: #b91c1c; border-color: #ef4444; }
+    #tmCore textarea { width: 100%; background: #0c0b0a; color: #cbc3b8; border: 1px solid #332d26; border-radius: 8px; padding: 6px; margin: 0 0 8px; font-family: JetBrains Mono, monospace; font-size: 10px; }
+    #tmCore .tm-list { list-style: none; margin: 0 0 8px; padding: 0; }
+    #tmCore .tm-list li { padding: 5px 7px; border-radius: 8px; margin-bottom: 4px; background: #1d1a16; border-left: 3px solid #574d40; }
+    #tmCore .tm-list li.ok { border-left-color: #34d399; } #tmCore .tm-list li.bad, #tmCore .tm-list li.warn { border-left-color: #fb7185; } #tmCore .tm-list li.info { border-left-color: #38bdf8; }
+    #tmCore .tm-list.ev li { cursor: pointer; } #tmCore .tm-list.ev li.sel { background: #26221d; border-left-color: #eab308; }
+    #tmCore .tm-tag { color: #a3998c; font-size: 10px; }
+    #tmCore .tm-card { background: #1d1a16; border: 1px solid #332d26; border-radius: 10px; padding: 7px 9px; margin-bottom: 6px; }
+    #tmCore .tm-table { width: 100%; border-collapse: collapse; } #tmCore .tm-table td { padding: 5px 4px; border-bottom: 1px solid #26221d; vertical-align: top; } #tmCore .tm-table td:first-child { color: #cbc3b8; width: 34%; }
+    #tmCore h4 { margin: 8px 0 6px; color: #eab308; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-amber-400 selection:text-stone-950">
@@ -1476,6 +1504,7 @@
               <li><b>Formula 3</b> <code>stepCgiPhysicsSubstep</code>: structural/shear/bend ratios, link damping and anchor exposed (were 0.32/0.13/0.048/0.018/0.018); <code>meshStabilityDiagnostics</code> reports the omega&middot;h bound and the mesh is sub-cycled when needed.</li>
               <li><b>Soft Body tab</b> <code>stepAndRenderSoftBody</code>: builds the source canvas if missing (v7 threw a drawImage error every frame when this tab was opened before the Fracture tab).</li>
               <li><b>V9 (in progress)</b>: all AI features removed — MediaPipe cutout, Local GPU Neural Forge (depth/mask server and .PLY generator) and the neural overrides. The classical built-in subject cutout stays. No network calls remain except fonts and Tailwind.</li>
+              <li><b>V9 core layer</b> (open <i>TM Core</i>, bottom right): seeded replayable scenarios with recipes and a self-check, units readouts, material cards, an event log with causes, and a trust panel. These observe and record; at the default seed nothing about the simulation changes, except that the cloth/wave wind now uses simulated time instead of the wall clock.</li>
               <li>Unchanged: all v7 modules, materials, tools, rendering; no SI aerodynamic mode; not experimentally validated.</li>
             </ul>
           </details>
@@ -2034,7 +2063,9 @@
         accumulator: 0,
         fixedStep: 1 / 120,
         maxSubsteps: 8,
-        droppedRealSeconds: 0,   // V8: real time the substep budget could not absorb (shown in the HUD)
+        droppedRealSeconds: 0,
+        stepCount: 0,            // V9: physics steps since the last scenario reset (replay clock)
+        simTime: 0,              // V9: stepCount * fixedStep, seconds   // V8: real time the substep budget could not absorb (shown in the HUD)
         renderFps: 60,
         overloadCount: 0,
         substepsLastFrame: 0,
@@ -4158,12 +4189,7 @@
 
     function applySoftMaterialPreset(mat) {
       state.cgi.softMaterial = mat;
-      const presets = {
-        'ballistic-gel': { k: 0.24, c: 0.08, sheen: 0.55 },
-        'memory-foam':   { k: 0.07, c: 0.34, sheen: 0.15 },
-        'silk-cloth':    { k: 0.16, c: 0.06, sheen: 0.35 },
-        'ferrofluid':    { k: 0.12, c: 0.10, sheen: 0.92 }
-      }[mat] || { k: 0.22, c: 0.12, sheen: 0.45 };
+      const presets = TM.materials.soft[mat] || { k: 0.22, c: 0.12, sheen: 0.45};   // V9: read from the material library (same values)
       state.cgi.gelStiffness = presets.k;
       state.cgi.gelDamping = presets.c;
       state.cgi.softSheen = presets.sheen;
@@ -4239,12 +4265,12 @@
       let attempts = 0;
       while (pts.length < targetCount && attempts < targetCount * 14) {
         attempts++;
-        const mx = 1 + Math.floor(Math.random() * (W - 2));
-        const my = 1 + Math.floor(Math.random() * (H - 2));
+        const mx = 1 + Math.floor(simRand() * (W - 2));
+        const my = 1 + Math.floor(simRand() * (H - 2));
         if (edges[my * W + mx] > 0.42) {
           pts.push({
-            x: (mx / W) * STAGE_W + (Math.random() - 0.5) * 10,
-            y: (my / H) * STAGE_H + (Math.random() - 0.5) * 10
+            x: (mx / W) * STAGE_W + (simRand() - 0.5) * 10,
+            y: (my / H) * STAGE_H + (simRand() - 0.5) * 10
           });
         }
       }
@@ -4260,7 +4286,7 @@
 
     function buildCrackNetwork(ix, iy, cause, material) {
       const cracks = [];
-      const rand = (a, b) => a + Math.random() * (b - a);
+      const rand = (a, b) => a + simRand() * (b - a);
       const isBullet = cause === 'bullet';
       const isHammer = cause === 'hammer';
 
@@ -4320,8 +4346,8 @@
           curY += Math.sin(ang) * stepDist;
           pts.push({ x: curX, y: curY });
           // Bifurcation branching when dynamic energy release rate exceeds threshold
-          if (s >= 2 && s <= 5 && Math.random() < (isBullet ? 0.32 : 0.48)) {
-            const bAng = ang + (Math.random() < 0.5 ? 1 : -1) * rand(0.28, 0.58);
+          if (s >= 2 && s <= 5 && simRand() < (isBullet ? 0.32 : 0.48)) {
+            const bAng = ang + (simRand() < 0.5 ? 1 : -1) * rand(0.28, 0.58);
             const bLen = stepDist * rand(1.4, 2.6);
             cracks.push({
               pts: [
@@ -4356,7 +4382,7 @@
 
     function buildFractureSites(ix, iy, cause, material) {
       const sites = [];
-      const rand = (a, b) => a + Math.random() * (b - a);
+      const rand = (a, b) => a + simRand() * (b - a);
       const add = (x, y) => sites.push({
         x: Math.max(3, Math.min(STAGE_W - 3, x)),
         y: Math.max(3, Math.min(STAGE_H - 3, y))
@@ -4584,14 +4610,14 @@
         // Differentiate Projectile (tight punch-through hole + outer spiderweb retention)
         // vs Hammer Strike (broad flexural inward dent + hinged collapse)
         if (cause === 'bullet') {
-          if (dist > 290 && Math.random() < 0.72) {
+          if (dist > 290 && simRand() < 0.72) {
             // Outer pane remains spiderwebbed in place unless hit again
             sh.released = false;
             sh.hinged = true;
             return;
           }
         } else if (cause === 'hammer') {
-          if (dist > 340 && Math.random() < 0.45) {
+          if (dist > 340 && simRand() < 0.45) {
             sh.released = false;
             sh.hinged = true;
             return;
@@ -4599,26 +4625,26 @@
         }
 
         sh.released = true;
-        sh.hinged = (material === 'shredded-metal' && dist > 180 && Math.random() < 0.4);
+        sh.hinged = (material === 'shredded-metal' && dist > 180 && simRand() < 0.4);
 
         const falloff = cause === 'bullet' ? Math.exp(-dist / 175)
                       : cause === 'hammer' ? Math.exp(-dist / 360)
                       : cause === 'blast' ? Math.max(0.14, 1 - dist / 1080)
-                      : 0.14 + Math.random() * 0.14;
+                      : 0.14 + simRand() * 0.14;
 
         const depthBoost = state.cgi.depthCoupling ? (0.72 + sh.depthVal * 0.65) : 1.0;
         const radial = (power * falloff * depthBoost) / Math.sqrt(sh.mass);
-        const tangential = (cause === 'hammer' ? 0.12 : cause === 'bullet' ? 0.04 : 0.02) * radial * (Math.random() - 0.5);
+        const tangential = (cause === 'hammer' ? 0.12 : cause === 'bullet' ? 0.04 : 0.02) * radial * (simRand() - 0.5);
 
         if (sh.hinged) {
           sh.vx += (dx / dist) * radial * 0.14;
           sh.vy += (dy / dist) * radial * 0.14 + 0.8;
-          sh.vrot += (Math.random() - 0.5) * 0.05;
+          sh.vrot += (simRand() - 0.5) * 0.05;
         } else {
-          sh.vx += (dx / dist) * radial - (dy / dist) * tangential + (Math.random() - 0.5) * power * 0.035;
+          sh.vx += (dx / dist) * radial - (dy / dist) * tangential + (simRand() - 0.5) * power * 0.035;
           sh.vy += (dy / dist) * radial + (dx / dist) * tangential - (cause === 'hammer' ? 1.1 : 0.4) * falloff;
           const spinMult = material === 'fibrous-wood' ? 0.28 : material === 'radial-glass' ? 0.22 : 0.15;
-          sh.vrot += (Math.random() - 0.5) * spinMult * falloff;
+          sh.vrot += (simRand() - 0.5) * spinMult * falloff;
           // Projectile punches shards forward along Z; Hammer caves inward first
           if (cause === 'bullet') sh.zVel = Math.abs(sh.zVel) * 1.65 * falloff;
           else if (cause === 'hammer') sh.zVel = -Math.abs(sh.zVel) * 1.25 * falloff;
@@ -4661,31 +4687,31 @@
       const power = state.cgi.blastForce * (cause === 'bullet' ? 48 : cause === 'hammer' ? 25 : 42);
       const debrisCount = cause === 'bullet' ? 48 : cause === 'hammer' ? 28 : cause === 'blast' ? 75 : 12;
       for (let i = 0; i < debrisCount; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = (0.3 + Math.random() * 0.95) * power * 1.15;
+        const ang = simRand() * Math.PI * 2;
+        const spd = (0.3 + simRand() * 0.95) * power * 1.15;
         state.cgi.debris.push({
-          x: ix + (Math.random() - 0.5) * (cause === 'bullet' ? 18 : 54),
-          y: iy + (Math.random() - 0.5) * (cause === 'bullet' ? 18 : 54),
+          x: ix + (simRand() - 0.5) * (cause === 'bullet' ? 18 : 54),
+          y: iy + (simRand() - 0.5) * (cause === 'bullet' ? 18 : 54),
           vx: Math.cos(ang) * spd,
           vy: Math.sin(ang) * spd - 2.4,
-          size: material === 'fibrous-wood' ? 4 + Math.random() * 6 : 2 + Math.random() * 4.5,
+          size: material === 'fibrous-wood' ? 4 + simRand() * 6 : 2 + simRand() * 4.5,
           aspect: material === 'fibrous-wood' ? 3.5 : 1.0,
           rot: ang,
-          mass: 0.32 + Math.random() * 0.25,
+          mass: 0.32 + simRand() * 0.25,
           life: 1.0
         });
       }
 
       if (cause === 'blast' || material === 'brittle-ceramic' || material === 'crystalline-ice') {
         for (let i = 0; i < 20; i++) {
-          const ang = Math.random() * Math.PI * 2;
-          const spd = 1.2 + Math.random() * 4.8;
+          const ang = simRand() * Math.PI * 2;
+          const spd = 1.2 + simRand() * 4.8;
           state.cgi.firePuffs.push({
             x: ix,
             y: iy,
             vx: Math.cos(ang) * spd,
             vy: Math.sin(ang) * spd - 0.8,
-            r: 16 + Math.random() * 24,
+            r: 16 + simRand() * 24,
             kind: material === 'crystalline-ice' ? 'frost' : material === 'brittle-ceramic' ? 'dust' : 'fire',
             life: 1.0
           });
@@ -5168,6 +5194,9 @@
     // FIXED-TIMESTEP 1/120s SOLVER STEP (SHARED ACROSS FRACTURE & SOFT-BODY)
     // =========================================================================
     function stepCgiPhysicsSubstep() {
+      state.cgi.stepCount++;
+      state.cgi.simTime = state.cgi.stepCount * state.cgi.fixedStep;
+      TM.onSubstep();
       const dt_f = state.cgi.fixedStep * 60;
       const windVx = state.cgi.wind * 14.0;
       const windVy = 0.0;
@@ -5188,7 +5217,7 @@
         const kShear = kBase * state.cgi.gelShearRatio;
         const kBend = kBase * state.cgi.gelBendRatio;
         const cLink = state.cgi.gelLinkDamp;
-        const tNow = performance.now() * 0.001;
+        const tNow = state.cgi.simTime;   // V9: simulated time (was wall clock), so replays are deterministic
 
         for (let sub = 0; sub < m; sub++) {
           fx.fill(0); fy.fill(0);
@@ -5290,7 +5319,7 @@
               ax += (-dy * 0.0025 - dx * 0.0008);
               ay += (dx * 0.0025 - dy * 0.0008);
             } else if (state.cgi.forceField === 'wave') {
-              const t = performance.now() * 0.004;
+              const t = state.cgi.simTime * 4;   // V9: simulated time (was wall clock)
               ay += Math.sin(sh.x * 0.015 + t) * 0.24 - gravAccel * 0.65;
               ax += Math.cos(sh.y * 0.015 + t) * 0.12;
             } else if (state.cgi.forceField === 'magnetic-pointer') {
@@ -5397,12 +5426,13 @@
       const effectiveScale = state.cgi.timeScale;
       state.cgi.accumulator += accepted * effectiveScale;
       let steps = 0;
-      while (state.cgi.accumulator + 1e-12 >= state.cgi.fixedStep && steps < state.cgi.maxSubsteps) {
+      while (state.cgi.accumulator + 1e-12 >= state.cgi.fixedStep && steps < state.cgi.maxSubsteps && !TM.atStop()) {
+        TM.fireDueEvents();
         stepCgiPhysicsSubstep();
         state.cgi.accumulator -= state.cgi.fixedStep;
         steps++;
       }
-      if (state.cgi.accumulator >= state.cgi.fixedStep) {
+      if (state.cgi.accumulator >= state.cgi.fixedStep && !TM.atStop()) {
         state.cgi.accumulator %= state.cgi.fixedStep;
         state.cgi.overloadCount++;
       }
@@ -5420,6 +5450,7 @@
           md.classList.toggle('text-rose-300', !d.ok);
         }
       }
+      TM.afterClock();
       return { accepted, steps, effectiveScale };
     }
 
@@ -7379,6 +7410,403 @@
       }
       requestAnimationFrame(mainLoop);
     }
+
+    // =========================================================================
+    // TM V9 CORE LAYER — observers and recorders around a seeded, replayable core.
+    // Nothing here changes default simulation behaviour: it routes the simulation's
+    // random draws through one seeded stream, records events, and reads state.
+    // =========================================================================
+    var TM = (function () {
+      var T = {};
+      var rs = 1;
+      T.useMathRandom = false;           // test hook: route simRand() to Math.random to prove the refactor is behaviour-preserving
+      T.setSeed = function (n) { T.seed = (n >>> 0) || 1; rs = T.seed; };
+      T.rand = function () {
+        if (T.useMathRandom) return Math.random();
+        rs = (rs + 0x6D2B79F5) | 0;
+        var t = Math.imul(rs ^ (rs >>> 15), 1 | rs);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      T.newSeed = function () { return ((Date.now() ^ Math.floor((typeof performance !== 'undefined' ? performance.now() : 0) * 1000)) >>> 0) || 1; };
+      T.setSeed(T.newSeed());
+
+      // ---- strict state hash (exact Float64 bits)
+      var f64 = new Float64Array(1), u32 = new Uint32Array(f64.buffer);
+      function mix(h, v) { f64[0] = v; h = Math.imul(h ^ u32[0], 16777619); return Math.imul(h ^ u32[1], 16777619); }
+      T.stateHash = function () {
+        var g = state.cgi, h = 2166136261 | 0, i, o;
+        for (i = 0; i < g.shards.length; i++) { o = g.shards[i]; h = mix(h, o.x); h = mix(h, o.y); h = mix(h, o.vx); h = mix(h, o.vy); h = mix(h, o.rot || 0); }
+        for (i = 0; i < g.debris.length; i++) { o = g.debris[i]; h = mix(h, o.x); h = mix(h, o.y); h = mix(h, o.vx); h = mix(h, o.vy); h = mix(h, o.life); }
+        for (i = 0; i < g.firePuffs.length; i++) { o = g.firePuffs[i]; h = mix(h, o.x); h = mix(h, o.y); h = mix(h, o.vx); h = mix(h, o.vy); h = mix(h, o.life); }
+        for (i = 0; i < g.softNodes.length; i++) { o = g.softNodes[i]; h = mix(h, o.x); h = mix(h, o.y); h = mix(h, o.vx); h = mix(h, o.vy); }
+        h = mix(h, g.crackElapsedMs || 0); h = mix(h, g.stepCount || 0); h = mix(h, g.shockwave ? g.shockwave.r : 0); h = mix(h, g.exploded ? 1 : 0);
+        return (h >>> 0).toString(16).padStart(8, '0');
+      };
+
+      // ---- controls that a scenario may carry (all state-only except the material select, handled specially)
+      T.controls = ['selectFractureCause', 'selectCgiMaterial', 'selectCgiForce', 'selectCrackPhaseMode', 'sliderCgiTime', 'sliderCgiBlast', 'sliderCrackDwell', 'sliderShardRefract', 'sliderCgiDrag',
+        'selectSoftMaterial', 'selectSoftTool', 'sliderCgiStiffness', 'sliderCgiGelDamping', 'sliderGelStruct', 'sliderGelShear', 'sliderGelBend', 'sliderGelAnchor', 'sliderGelLinkDamp', 'sliderSoftImpulse', 'sliderSoftSheen', 'sliderCgiGravity', 'sliderCgiWind'];
+      T.snapshotControls = function () {
+        var o = {}; T.controls.forEach(function (id) { var el = document.getElementById(id); if (el) o[id] = el.value; }); return o;
+      };
+      T.defaults = T.snapshotControls();   // values at page load: any control a scenario does not mention is reset to these, so replays do not depend on history
+      T.applyControl = function (id, value, initial) {
+        var el = document.getElementById(id); if (!el) return;
+        el.value = value;
+        if (initial && id === 'selectCgiMaterial') { state.cgi.material = value; return; }   // the change handler would also detonate
+        el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+      };
+
+      // ---- event log with causes
+      T.log = []; T.nextId = 1; T.lastImpact = null; T.lastCrack = null;
+      T.logEvent = function (type, label, data, cause) {
+        var g = state.cgi;
+        var e = { id: T.nextId++, step: g.stepCount || 0, t: (g.stepCount || 0) * g.fixedStep, type: type, label: label, data: data || {}, cause: cause === undefined ? null : cause };
+        T.log.push(e); if (T.log.length > 300) T.log.shift(); return e.id;
+      };
+
+      // ---- scenario recording and playback
+      T.recording = false; T.replaying = false; T.depth = 0; T.pending = []; T.stopAt = 0; T.playing = false; T.recEvents = []; T.nonRep = {}; T.lastScenario = null; T.lastResult = null;
+      T.inWorkspace = function (el) { return !!(el.closest && (el.closest('#fractureWorkspace') || el.closest('#softbodyWorkspace'))); };
+      T.rec = function (type, data) {
+        if (!T.recording || T.replaying || T.depth > 0) return;
+        var ev = { step: state.cgi.stepCount, type: type }, k; for (k in data) ev[k] = data[k];
+        var last = T.recEvents[T.recEvents.length - 1];
+        if (type === 'set' && last && last.type === 'set' && last.id === ev.id && last.step === ev.step) { last.value = ev.value; return; }
+        if (T.recEvents.length < 4000) T.recEvents.push(ev);
+      };
+      // depth > 0 while a recorded UI event's own handlers run, so calls they make are not recorded a second time.
+      // Capture listener increments; a bubble listener on window decrements; every physics frame and every reset clears any leak
+      // (for example a handler that stops propagation).
+      function markUi() { T.depth++; }
+      window.addEventListener('click', function () { if (T.depth > 0) T.depth--; }, false);
+      window.addEventListener('input', function () { if (T.depth > 0) T.depth--; }, false);
+      window.addEventListener('change', function () { if (T.depth > 0) T.depth--; }, false);
+      document.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('button');
+        if (b && b.id && T.inWorkspace(b)) { T.rec('click', { id: b.id }); markUi(); }
+      }, true);
+      ['input', 'change'].forEach(function (evt) {
+        document.addEventListener(evt, function (e) {
+          var el = e.target; if (!el || !el.id || T.controls.indexOf(el.id) < 0) return;
+          if ((el.tagName === 'SELECT') !== (evt === 'change')) return;
+          T.rec('set', { id: el.id, value: el.value }); markUi();
+        }, true);
+      });
+
+      T.applyEvent = function (ev) {
+        if (ev.type === 'detonate') detonateCgiAt(ev.x, ev.y);
+        else if (ev.type === 'gelImpulse') applyGelImpulseAt(ev.x, ev.y);
+        else if (ev.type === 'reassemble') triggerMagneticReassemble();
+        else if (ev.type === 'clear') clearCgiEffects();
+        else if (ev.type === 'click') { var b = document.getElementById(ev.id); if (b) b.click(); }
+        else if (ev.type === 'set') T.applyControl(ev.id, ev.value, false);
+      };
+      T.fireDueEvents = function () {
+        if (!T.pending.length) return;
+        T.replaying = true;
+        try { while (T.pending.length && T.pending[0].step <= state.cgi.stepCount) T.applyEvent(T.pending.shift()); }
+        finally { T.replaying = false; }
+      };
+      T.atStop = function () { return T.stopAt > 0 && state.cgi.stepCount >= T.stopAt; };
+      T.onSubstep = function () {
+        if (!T.recording) return;
+        var g = state.cgi;
+        if (g.pointer.down) T.nonRep['pointer drag input'] = 1;
+        if (g.forceField === 'magnetic-pointer') T.nonRep['follow-cursor force field'] = 1;
+        if (g.softTool === 'vortex-swirl') T.nonRep['vortex pull follows the cursor'] = 1;
+        if (g.softTool === 'grab-pin') T.nonRep['grab-and-pin tool'] = 1;
+        if (state.video.active) T.nonRep['live video source'] = 1;
+        if (T.recSc && state.activeTab !== T.recSc.tab) T.nonRep['tab switched while recording'] = 1;
+      };
+      T.afterClock = function () {
+        T.depth = 0;
+        if (T.playing && T.atStop()) {
+          var sc = T.playSc, h = T.stateHash();
+          T.lastResult = { name: sc.name || 'scenario', steps: state.cgi.stepCount, hash: h, expected: sc.expect ? sc.expect.hash : null, match: sc.expect && sc.expect.hash ? (sc.expect.hash === h) : null };
+          T.playing = false; T.stopAt = 0; T.pending = [];
+        }
+      };
+
+      T.resetForScenario = function (sc) {
+        T.replaying = true; T.depth = 0;
+        try {
+          if (sc.tab && state.activeTab !== sc.tab) switchStudioTab(sc.tab);
+          var p = sc.params || {};
+          T.controls.forEach(function (id) { var v = p[id] !== undefined ? p[id] : T.defaults[id]; if (id !== 'sliderCgiTime' && v !== undefined) T.applyControl(id, v, true); });
+          if (!state.cgi.softNodes.length) buildSoftBodyGrid();   // canonical state: the hash always covers the same objects, in a fresh page or an old one
+          T.setSeed(sc.seed);
+          T.raw.clear();
+          state.cgi.stepCount = 0; state.cgi.simTime = 0;
+          T.log = []; T.nextId = 1; T.lastImpact = null; T.lastCrack = null;
+          T.applyControl('sliderCgiTime', p.sliderCgiTime !== undefined ? p.sliderCgiTime : T.defaults.sliderCgiTime, true);
+          T.pending = []; T.stopAt = 0; T.playing = false;
+        } finally { T.replaying = false; T.depth = 0; }
+      };
+      T.startRecording = function (seed) {
+        var sc = { tm: 1, app: 'v9', name: 'Recorded scenario', tab: state.activeTab === 'softbody' ? 'softbody' : 'fracture', seed: (seed >>> 0) || T.newSeed(), params: T.snapshotControls(), events: [] };
+        T.recSc = sc; T.recEvents = sc.events; T.nonRep = {};
+        T.resetForScenario(sc); T.recording = true; return sc;
+      };
+      T.stopRecording = function () {
+        if (!T.recording) return null;
+        T.recording = false; var sc = T.recSc;
+        sc.steps = state.cgi.stepCount; sc.expect = { steps: sc.steps, hash: T.stateHash() };
+        sc.nonReplayable = Object.keys(T.nonRep); sc.replayable = sc.nonReplayable.length === 0;
+        T.lastScenario = sc; return sc;
+      };
+      T.play = function (sc) {
+        T.resetForScenario(sc);
+        T.pending = (sc.events || []).slice().sort(function (a, b) { return a.step - b.step; });
+        T.stopAt = sc.steps; T.playSc = sc; T.playing = true; T.lastResult = null;
+      };
+      T.runHeadless = function (sc, fps) {
+        T.resetForScenario(sc);
+        T.pending = (sc.events || []).slice().sort(function (a, b) { return a.step - b.step; });
+        T.stopAt = sc.steps; T.playSc = sc; T.playing = true; T.lastResult = null;
+        var ts = 1000, dt = 1000 / fps, guard = 0; state.cgi.lastTs = null;
+        while (state.cgi.stepCount < sc.steps && guard++ < 400000) { ts += dt; advanceSharedPhysicsClock(ts); }
+        var h = T.stateHash();
+        T.playing = false; T.stopAt = 0; T.pending = []; state.cgi.lastTs = null; state.cgi.accumulator = 0;
+        return h;
+      };
+
+      // ---- built-in recipes (scenarios as data)
+      function recipe(name, note, tab, params, events, steps) { return { tm: 1, app: 'v9', name: name, note: note, tab: tab, seed: 20260101, params: params, events: events, steps: steps }; }
+      T.recipes = [
+        recipe('Glass pane — hammer strike', 'Annealed-glass style crack web, then release. Artistic fragment impulse.', 'fracture',
+          { selectFractureCause: 'hammer', selectCgiMaterial: 'radial-glass', selectCgiForce: 'radial', selectCrackPhaseMode: 'two-stage', sliderCgiBlast: '65', sliderCrackDwell: '140', sliderCgiDrag: '22', sliderCgiTime: '100' },
+          [{ step: 30, type: 'click', id: 'btnCgiDetonate' }], 480),
+        recipe('Tempered glass — projectile', 'Dense dicing, short crack dwell.', 'fracture',
+          { selectFractureCause: 'bullet', selectCgiMaterial: 'tempered-glass', selectCgiForce: 'radial', selectCrackPhaseMode: 'two-stage', sliderCgiBlast: '80', sliderCrackDwell: '60', sliderCgiDrag: '22', sliderCgiTime: '100' },
+          [{ step: 30, type: 'click', id: 'btnCgiDetonate' }], 480),
+        recipe('Ceramic — pressure blast, instant', 'Distributed fracture with dust puffs, no crack pause.', 'fracture',
+          { selectFractureCause: 'blast', selectCgiMaterial: 'brittle-ceramic', selectCgiForce: 'radial', selectCrackPhaseMode: 'instant', sliderCgiBlast: '90', sliderCgiDrag: '30', sliderCgiTime: '100' },
+          [{ step: 30, type: 'click', id: 'btnCgiDetonate' }], 480),
+        recipe('Ballistic gel — centre poke', 'Connected mesh response to one impulse.', 'softbody',
+          { selectSoftMaterial: 'ballistic-gel', selectSoftTool: 'poke', sliderSoftImpulse: '100', sliderCgiTime: '100' },
+          [{ step: 30, type: 'click', id: 'btnSoftImpulseCenter' }], 720),
+        recipe('Silk cloth — double poke', 'Two impulses; includes the simulated-time wind flutter.', 'softbody',
+          { selectSoftMaterial: 'silk-cloth', selectSoftTool: 'poke', sliderSoftImpulse: '90', sliderCgiTime: '100' },
+          [{ step: 30, type: 'click', id: 'btnSoftImpulseCenter' }, { step: 240, type: 'click', id: 'btnSoftImpulseCenter' }], 900)
+      ];
+
+      // ---- self-check: determinism across frame rates, mesh stability
+      T.selfCheck = function () {
+        var out = [], tabBefore = state.activeTab, i, r;
+        var picks = [T.recipes[0], T.recipes[3]];
+        picks.forEach(function (sc) {
+          var hs = {}, ok = true;
+          [60, 30, 144, 60].forEach(function (fps, idx) { hs[idx] = T.runHeadless(sc, fps); });
+          ok = hs[0] === hs[1] && hs[0] === hs[2] && hs[0] === hs[3];
+          out.push({ ok: ok, text: sc.name + ': 60, 30, 144 and 60 Hz clocks ' + (ok ? 'give the same state hash ' + hs[0] : 'DIFFER ' + [hs[0], hs[1], hs[2], hs[3]].join(' / ')) });
+        });
+        var d = meshStabilityDiagnostics();
+        out.push({ ok: d.ok, text: 'Mesh stability at current sliders: ω·h ≤ ' + d.omegaH.toFixed(2) + ', sub-cycles ' + d.subcycles + (d.ok ? '' : ' — UNSTABLE') });
+        var fin = state.cgi.softNodes.every(function (n) { return isFinite(n.x) && isFinite(n.y) && isFinite(n.vx) && isFinite(n.vy); });
+        out.push({ ok: fin, text: 'All mesh node positions and velocities finite after the replays' });
+        if (state.activeTab !== tabBefore) switchStudioTab(tabBefore);
+        T.raw.clear();
+        return out;
+      };
+
+      // ---- units and calibration
+      T.ppm = null;   // pixels per metre; null = uncalibrated
+      T.setScaleFromWidth = function (metres) { metres = parseFloat(metres); T.ppm = (metres > 0) ? STAGE_W / metres : null; };
+      T.setScaleFromGravity = function () { var g = state.cgi.gravity * 0.65; T.ppm = g > 0 ? (g * 3600) / 9.81 : null; };
+      T.unitRows = function () {
+        var g = state.cgi, ppm = T.ppm, rows = [], fmt = function (v, d) { return (isFinite(v) ? v.toFixed(d === undefined ? 3 : d) : '—'); };
+        var gravPf = g.hoverActive ? 0 : g.gravity * 0.65, wind = g.wind * 14.0, maxV = 0, i, o, sp;
+        var parts = g.shards.concat(g.debris);
+        for (i = 0; i < parts.length; i++) { o = parts[i]; sp = Math.hypot(o.vx, o.vy); if (isFinite(sp) && sp > maxV) maxV = sp; }
+        for (i = 0; i < g.softNodes.length; i++) { o = g.softNodes[i]; sp = Math.hypot(o.vx, o.vy); if (isFinite(sp) && sp > maxV) maxV = sp; }
+        var si = function (pxQty, power) { return ppm ? fmt(pxQty / Math.pow(ppm, power)) : null; };
+        rows.push({ k: 'Scale', v: ppm ? fmt(ppm, 1) + ' px/m  (stage width ' + fmt(STAGE_W / ppm, 2) + ' m)' : 'not calibrated', c: ppm ? 'assumed' : '—', f: 'F-GEO-009' });
+        rows.push({ k: 'Gravity', v: fmt(gravPf, 4) + ' px/frame² = ' + fmt(gravPf * 3600, 1) + ' px/s²' + (ppm ? ' = ' + si(gravPf * 3600, 1) + ' m/s²' : ''), c: ppm ? 'calculated from an assumed scale' : 'artistic', f: 'F-NUM-011' });
+        rows.push({ k: 'Wind (max)', v: fmt(wind, 2) + ' px/frame = ' + fmt(wind * 60, 1) + ' px/s' + (ppm ? ' = ' + si(wind * 60, 1) + ' m/s' : ''), c: ppm ? 'calculated from an assumed scale' : 'artistic', f: 'F-NUM-011' });
+        rows.push({ k: 'Fastest object now', v: fmt(maxV, 2) + ' px/frame = ' + fmt(maxV * 60, 1) + ' px/s' + (ppm ? ' = ' + si(maxV * 60, 1) + ' m/s = ' + fmt(maxV * 60 / ppm * 3.6, 1) + ' km/h' : ''), c: ppm ? 'calculated from an assumed scale' : 'artistic', f: 'F-NUM-011' });
+        var kd = g.shardDragCoeff;
+        rows.push({ k: 'Shard drag k_d/m (m = 1)', v: fmt(kd, 4) + ' 1/px' + (ppm ? ' = ' + fmt(kd * ppm, 4) + ' 1/m  →  Cd·A/m ≈ ' + fmt(2 * kd * ppm / 1.225, 4) + ' m²/kg at ρ = 1.225' : ''), c: 'artistic (SI view is assumed)', f: 'F-FLD-007' });
+        rows.push({ k: 'Simulated time', v: fmt((g.stepCount || 0) * g.fixedStep, 3) + ' s  (' + (g.stepCount || 0) + ' steps of ' + fmt(g.fixedStep, 5) + ' s), time scale ' + fmt(g.timeScale, 2) + '×', c: 'calculated', f: 'F-NUM-003' });
+        return rows;
+      };
+
+      // ---- materials library (data; values only where a source is recorded)
+      T.materials = {
+        soft: {
+          'ballistic-gel': { k: 0.24, c: 0.08, sheen: 0.55 },
+          'memory-foam': { k: 0.07, c: 0.34, sheen: 0.15 },
+          'silk-cloth': { k: 0.16, c: 0.06, sheen: 0.35 },
+          'ferrofluid': { k: 0.12, c: 0.10, sheen: 0.92 }
+        },
+        fracture: {
+          'radial-glass': { name: 'Annealed glass', style: 'radial spokes and hoop rings', ref: 'E = 72 GPa, ν = 0.23, ρ = 2500 kg/m³ (source defaults for the 3 mm soda-lime reference pane; specimen-specific)', refClass: 'source-derived', reg: 'F-MAT-006, F-MAT-010, F-FRC-001, F-FRC-008' },
+          'tempered-glass': { name: 'Tempered glass', style: 'high-density dicing', ref: 'no numeric values recorded (qualitative family only)', refClass: 'none', reg: 'knowledge item PAT-005' },
+          'shredded-metal': { name: 'Ductile sheet metal', style: 'curled strips', ref: 'no numeric values recorded', refClass: 'none', reg: '—' },
+          'fibrous-wood': { name: 'Fibrous timber', style: 'splinter grain', ref: 'no numeric values recorded', refClass: 'none', reg: '—' },
+          'brittle-ceramic': { name: 'Brittle ceramic', style: 'scalloped fracture', ref: 'no numeric values recorded', refClass: 'none', reg: '—' },
+          'crystalline-ice': { name: 'Crystalline ice', style: 'prismatic frost', ref: 'no numeric values recorded', refClass: 'none', reg: '—' }
+        }
+      };
+
+      // ---- explain-why (templated from the register; no model)
+      T.explain = function (e) {
+        var g = state.cgi, cause = e.data && e.data.cause, why;
+        if (e.type === 'impact') why = 'You (or a recipe) triggered an impact. The failure cause is “' + (cause || g.fractureCause) + '” and the break style is “' + (e.data.material || g.material) + '”. These select how the crack web and fragment seeds are placed. [artistic rules, F-GEO-010; no stress solver]';
+        else if (e.type === 'crack-web') why = 'The crack network is generated from the impact point before any fragment moves (crack-first sequence). The segment layout is a visual model, not a computed crack path. [artistic; F-FRC-001 is not evaluated]';
+        else if (e.type === 'fragments') why = 'Fragments are Voronoi cells around seed points biased by the cause. Mass is a visual proxy from polygon area (area/9000), not density × thickness. [F-GEO-010, F-GEO-011]';
+        else if (e.type === 'debris') why = 'Secondary debris is spawned at the impact with random speeds scaled by blast force. Drag then slows it using the monotone update. [F-FLD-007, F-NUM-007; artistic]';
+        else if (e.type === 'release') why = 'Fragments were released ' + (g.crackPhaseMode === 'two-stage' ? 'after the crack dwell of ' + g.crackDwellMs + ' ms' : 'immediately') + '. Initial velocities follow an impulse proxy Δv ∝ F·g(r)/√m, which does NOT conserve momentum. [F-FRC-011, F-FRC-010 not enforced; artistic]';
+        else if (e.type === 'gel-impulse') why = 'A radial impulse was added to the free mesh nodes with a falloff by distance. The connected links then carry it to neighbours (spring + damper pairs). [F-MAT-008, F-NUM-002]';
+        else if (e.type === 'reassemble') why = 'Rebuild pulls each fragment to its home position with an artistic spring-damper. [F-MAT-007, F-NUM-006]';
+        else if (e.type === 'clear') why = 'The scene was reset. Fragments, debris and puffs were removed and the mesh returned to rest.';
+        else why = 'No explanation template for this event type.';
+        return why;
+      };
+
+      // ---- trust panel and shot doctor v1
+      T.trustChecks = function () {
+        var g = state.cgi, res = [], i, o, sp, ke = 0, px = 0, py = 0, ms = 0, maxSp = 0;
+        var parts = g.shards.concat(g.debris);
+        for (i = 0; i < parts.length; i++) { o = parts[i]; sp = Math.hypot(o.vx, o.vy); if (!isFinite(sp)) continue; var m = o.mass || 1; ke += 0.5 * m * sp * sp; px += m * o.vx; py += m * o.vy; ms += m * sp; if (sp > maxSp) maxSp = sp; }
+        var add = function (level, text, ref, cls) { res.push({ level: level, text: text, ref: ref, cls: cls }); };
+        add(g.droppedRealSeconds > 0 ? 'warn' : 'ok', g.droppedRealSeconds > 0 ? 'Simulation fell behind real time: ' + g.droppedRealSeconds.toFixed(2) + ' s dropped (' + g.overloadCount + ' overload frames).' : 'Clock keeps up: no real time dropped.', 'F-NUM-003', 'calculated');
+        var d = meshStabilityDiagnostics();
+        add(d.ok ? (d.subcycles > 1 ? 'info' : 'ok') : 'warn', 'Mesh stability: ω·h ≤ ' + d.omegaH.toFixed(2) + ' (limit 2), damping ' + d.dampH.toFixed(2) + ', ' + d.subcycles + ' sub-cycle(s).', 'F-NUM-005, F-NUM-006', 'calculated');
+        var worst = 0; parts.forEach(function (p) { var s2 = Math.hypot(p.vx, p.vy), k = g.shardDragCoeff / Math.max(0.1, p.mass || 1); var r = k * s2 * g.fixedStep * 60; if (isFinite(r) && r > worst) worst = r; });
+        add(worst > 1 ? 'info' : 'ok', 'Drag step size c·|v|·h = ' + worst.toFixed(2) + (worst > 1 ? ' (> 1: the monotone update is doing the work; an explicit update would reverse motion)' : ' (explicit and monotone updates agree closely)'), 'F-NUM-007, F-NUM-008', 'calculated');
+        var frameDisp = maxSp * g.timeScale;   // px advanced per rendered 60 Hz frame at this time scale
+        add(frameDisp > STAGE_W * 0.06 ? 'warn' : 'ok', 'Fastest object moves ' + frameDisp.toFixed(1) + ' px per 60 Hz frame (' + (100 * frameDisp / STAGE_W).toFixed(1) + '% of stage width).' + (frameDisp > STAGE_W * 0.06 ? ' Strobing risk: motion may look like jumps.' : ''), 'cinematography convention (6% threshold is an assumption)', 'convention');
+        if (parts.length) add('info', 'Shatter momentum balance: net |Σ m·v| / Σ m|v| = ' + (ms > 0 ? (Math.hypot(px, py) / ms).toFixed(2) : '0.00') + ' (0 = fully balanced). Fragment impulses are an artistic proxy; momentum conservation is not enforced.', 'F-FRC-010, F-FRC-011', 'artistic');
+        add(T.ppm ? 'info' : 'info', T.ppm ? 'Scale is set from an assumption; SI readouts are only as good as that assumption.' : 'No scale calibration: only pixel units are shown.', 'F-GEO-009', T.ppm ? 'assumed' : '—');
+        var nr = Object.keys(T.nonRep || {});
+        add('info', 'Random seed ' + T.seed + (T.recording ? ' (recording)' : '') + '. Pointer-drag input, follow-cursor force and live video cannot be replayed.' + (nr.length ? ' Flagged in this recording: ' + nr.join(', ') + '.' : ''), 'F-NUM-003', 'calculated');
+        return res;
+      };
+
+      return T;
+    })();
+
+    function simRand() { return TM.rand(); }
+
+    // ---- hooks: wrap the event functions so every call is logged (and scenario-recorded at top level)
+    (function () {
+      var _det = detonateCgiAt, _gel = applyGelImpulseAt, _rel = launchShardImpulses, _rea = triggerMagneticReassemble, _clr = clearCgiEffects;
+      TM.raw = { detonate: _det, gel: _gel, release: _rel, reassemble: _rea, clear: _clr };
+      detonateCgiAt = function (ix, iy) {
+        var g = state.cgi, d0 = g.debris.length, p0 = g.firePuffs.length;
+        var id = TM.logEvent('impact', 'Impact at (' + Math.round(ix) + ', ' + Math.round(iy) + ')', { x: ix, y: iy, cause: g.fractureCause, material: g.material, mode: g.crackPhaseMode }, 'user');
+        TM.lastImpact = id; TM.lastCrack = null;
+        TM.rec('detonate', { x: ix, y: iy });
+        var r = _det.apply(this, arguments);
+        if (g.crackWeb && g.crackWeb.length) TM.lastCrack = TM.logEvent('crack-web', g.crackWeb.length + ' crack segments', { n: g.crackWeb.length }, id);
+        TM.logEvent('fragments', g.shards.length + ' fragments', { n: g.shards.length }, id);
+        if (g.debris.length - d0 > 0) TM.logEvent('debris', (g.debris.length - d0) + ' debris particles', { n: g.debris.length - d0 }, id);
+        if (g.firePuffs.length - p0 > 0) TM.logEvent('debris', (g.firePuffs.length - p0) + ' dust/fire puffs', { n: g.firePuffs.length - p0 }, id);
+        return r;
+      };
+      applyGelImpulseAt = function (ix, iy) {
+        TM.logEvent('gel-impulse', 'Mesh impulse at (' + Math.round(ix) + ', ' + Math.round(iy) + ')', { x: ix, y: iy }, 'user');
+        TM.rec('gelImpulse', { x: ix, y: iy });
+        return _gel.apply(this, arguments);
+      };
+      launchShardImpulses = function (ix, iy) {
+        TM.logEvent('release', 'Fragments released', { x: ix, y: iy }, TM.lastCrack || TM.lastImpact);
+        return _rel.apply(this, arguments);
+      };
+      triggerMagneticReassemble = function () {
+        TM.logEvent('reassemble', 'Rebuild started', {}, 'user');
+        TM.rec('reassemble', {});
+        return _rea.apply(this, arguments);
+      };
+      clearCgiEffects = function () {
+        TM.logEvent('clear', 'Scene cleared', {}, 'user');
+        TM.rec('clear', {});
+        return _clr.apply(this, arguments);
+      };
+    })();
+
+    // ---- drawer UI
+    (function () {
+      var host = document.createElement('div');
+      host.id = 'tmCore';
+      host.innerHTML =
+        '<button type="button" id="tmCoreToggle" class="tm-toggle">TM Core ▸</button>' +
+        '<div id="tmCorePanel" class="tm-panel" hidden>' +
+        '<div class="tm-tabs"><button type="button" data-tm-tab="scenario" class="on">Scenario</button><button type="button" data-tm-tab="units">Units</button><button type="button" data-tm-tab="materials">Materials</button><button type="button" data-tm-tab="events">Events</button><button type="button" data-tm-tab="trust">Trust</button></div>' +
+        '<div class="tm-body" id="tmBody"></div></div>';
+      document.body.appendChild(host);
+      var panel = document.getElementById('tmCorePanel'), body = document.getElementById('tmBody'), tab = 'scenario', selEvent = null, msg = '', checkOut = null, jsonText = '';
+      function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+      function render() {
+        var h = '', T = TM, g = state.cgi;
+        if (tab === 'scenario') {
+          h += '<p class="tm-note">A scenario is a seed, the control settings and a list of timed events. Because physics runs on fixed 1/120 s steps, the same scenario gives the same result at any frame rate on the same browser.</p>';
+          h += '<div class="tm-row"><label>Seed</label><input id="tmSeed" type="number" value="' + T.seed + '"><button type="button" data-tm="newseed">New</button></div>';
+          h += '<div class="tm-row">' + (T.recording ? '<button type="button" data-tm="stop" class="tm-hot">■ Stop recording (' + T.recEvents.length + ' events, step ' + g.stepCount + ')</button>' : '<button type="button" data-tm="record">● Record (resets the scene)</button>') + '<button type="button" data-tm="playlast"' + (T.lastScenario ? '' : ' disabled') + '>▶ Replay last</button></div>';
+          h += '<div class="tm-row"><select id="tmRecipe">' + T.recipes.map(function (r, i) { return '<option value="' + i + '">' + esc(r.name) + '</option>'; }).join('') + '</select><button type="button" data-tm="playrecipe">▶ Play recipe</button></div>';
+          h += '<div class="tm-row"><button type="button" data-tm="selfcheck">Run self-check (resets the scene)</button></div>';
+          if (checkOut) h += '<ul class="tm-list">' + checkOut.map(function (c) { return '<li class="' + (c.ok ? 'ok' : 'bad') + '">' + (c.ok ? 'PASS' : 'FAIL') + ' — ' + esc(c.text) + '</li>'; }).join('') + '</ul>';
+          if (T.lastResult) h += '<p class="tm-note">Last replay: ' + esc(T.lastResult.name) + ', ' + T.lastResult.steps + ' steps, hash ' + T.lastResult.hash + (T.lastResult.match === null ? '' : (T.lastResult.match ? ' — MATCHES the recording' : ' — DIFFERS from the recording (' + T.lastResult.expected + ')')) + '.</p>';
+          h += '<textarea id="tmJson" rows="6" spellcheck="false" placeholder="Scenario JSON appears here after you stop recording; paste JSON here to load it.">' + esc(jsonText) + '</textarea>';
+          h += '<div class="tm-row"><button type="button" data-tm="copy">Copy</button><button type="button" data-tm="download">Download</button><button type="button" data-tm="load">Load and play</button></div>';
+          if (T.lastScenario && !T.lastScenario.replayable) h += '<p class="tm-warn">Last recording is not fully replayable: ' + esc(T.lastScenario.nonReplayable.join(', ')) + '.</p>';
+        } else if (tab === 'units') {
+          h += '<p class="tm-note">Nothing here changes the simulation. It shows what the artistic values would mean in SI if the scale were true. The scale is an assumption you set, not a measurement.</p>';
+          h += '<div class="tm-row"><label>Stage width (m)</label><input id="tmWidth" type="number" step="0.1" min="0" value="' + (T.ppm ? (STAGE_W / T.ppm).toFixed(2) : '') + '" placeholder="e.g. 2.0"><button type="button" data-tm="setwidth">Set</button></div>';
+          h += '<div class="tm-row"><button type="button" data-tm="assumeg">Assume current gravity = 9.81 m/s²</button><button type="button" data-tm="clearscale">Clear</button></div>';
+          h += '<table class="tm-table">' + T.unitRows().map(function (r) { return '<tr><td>' + esc(r.k) + '</td><td>' + esc(r.v) + '<br><span class="tm-tag">' + esc(r.c) + ' · ' + esc(r.f) + '</span></td></tr>'; }).join('') + '</table>';
+        } else if (tab === 'materials') {
+          h += '<p class="tm-note">Studio values are artistic tuning. Reference physical values are shown only where a source is recorded; nothing is invented. Soft-body presets are read from this library.</p>';
+          var fr = document.getElementById('selectCgiMaterial');
+          h += '<h4>Fracture styles</h4>';
+          Object.keys(T.materials.fracture).forEach(function (k) { var m = T.materials.fracture[k]; h += '<div class="tm-card"><b>' + esc(m.name) + '</b> <span class="tm-tag">' + esc(k) + '</span><br>Style: ' + esc(m.style) + '<br>Reference: ' + esc(m.ref) + ' <span class="tm-tag">' + esc(m.refClass) + '</span><br>Register: ' + esc(m.reg) + '</div>'; });
+          h += '<h4>Soft-body presets</h4>';
+          Object.keys(T.materials.soft).forEach(function (k) { var m = T.materials.soft[k]; h += '<div class="tm-card"><b>' + esc(k) + '</b><br>k = ' + m.k + ', c = ' + m.c + ', sheen = ' + m.sheen + ' <span class="tm-tag">artistic tuning · wired to the preset menu</span><br>No physical reference values recorded.</div>'; });
+        } else if (tab === 'events') {
+          h += '<p class="tm-note">Every impact, crack, release and reset is logged with its cause. Click one for the reason in plain words.</p>';
+          h += '<ul class="tm-list ev">' + T.log.slice().reverse().slice(0, 60).map(function (e) { return '<li data-ev="' + e.id + '" class="' + (selEvent === e.id ? 'sel' : '') + '">#' + e.id + ' · step ' + e.step + ' (' + e.t.toFixed(2) + ' s) · ' + esc(e.label) + (e.cause != null ? ' <span class="tm-tag">cause: ' + (e.cause === 'user' ? 'you' : '#' + e.cause) + '</span>' : '') + '</li>'; }).join('') + '</ul>';
+          var ev = T.log.filter(function (e) { return e.id === selEvent; })[0];
+          if (ev) h += '<div class="tm-card"><b>Why #' + ev.id + '?</b><br>' + esc(T.explain(ev)) + '</div>';
+          if (!T.log.length) h += '<p class="tm-note">No events yet. Shatter something or poke the gel.</p>';
+        } else if (tab === 'trust') {
+          h += '<p class="tm-note">Checks on the current run. “Convention” means a rule of thumb, not physics. “Artistic” means a visual choice, not a measurement.</p>';
+          h += '<ul class="tm-list">' + T.trustChecks().map(function (c) { return '<li class="' + c.level + '">' + (c.level === 'ok' ? 'OK' : c.level === 'warn' ? 'WARN' : 'INFO') + ' — ' + esc(c.text) + ' <span class="tm-tag">' + esc(c.cls) + ' · ' + esc(c.ref) + '</span></li>'; }).join('') + '</ul>';
+        }
+        if (msg) h += '<p class="tm-note">' + esc(msg) + '</p>';
+        body.innerHTML = h;
+      }
+      TM.render = render;
+      document.getElementById('tmCoreToggle').addEventListener('click', function () { panel.hidden = !panel.hidden; this.textContent = panel.hidden ? 'TM Core ▸' : 'TM Core ▾'; if (!panel.hidden) render(); });
+      host.addEventListener('click', function (e) {
+        var t = e.target, a = t.getAttribute && t.getAttribute('data-tm-tab');
+        if (a) { tab = a; msg = ''; host.querySelectorAll('.tm-tabs button').forEach(function (b) { b.classList.toggle('on', b === t); }); render(); return; }
+        var ev = t.closest && t.closest('li[data-ev]'); if (ev) { selEvent = parseInt(ev.getAttribute('data-ev'), 10); render(); return; }
+        var act = t.getAttribute && t.getAttribute('data-tm'); if (!act) return;
+        msg = '';
+        var seedEl = document.getElementById('tmSeed');
+        if (act === 'newseed') { TM.setSeed(TM.newSeed()); }
+        else if (act === 'record') { TM.startRecording(seedEl ? parseInt(seedEl.value, 10) : 0); jsonText = ''; msg = 'Recording from a clean reset. Use the buttons and the stage; then press Stop.'; }
+        else if (act === 'stop') { var sc = TM.stopRecording(); if (sc) { jsonText = JSON.stringify(sc, null, 1); msg = 'Recorded ' + sc.events.length + ' events over ' + sc.steps + ' steps.'; } }
+        else if (act === 'playlast') { if (TM.lastScenario) TM.play(TM.lastScenario); }
+        else if (act === 'playrecipe') { TM.play(TM.recipes[parseInt(document.getElementById('tmRecipe').value, 10)]); }
+        else if (act === 'selfcheck') { try { checkOut = TM.selfCheck(); } catch (err) { checkOut = [{ ok: false, text: 'Self-check error: ' + err.message }]; } }
+        else if (act === 'copy') { var ta = document.getElementById('tmJson'); try { navigator.clipboard.writeText(ta.value); msg = 'Copied.'; } catch (err) { ta.select(); msg = 'Select the text and copy it.'; } }
+        else if (act === 'download') { var ta2 = document.getElementById('tmJson'); try { var a2 = document.createElement('a'); a2.href = URL.createObjectURL(new Blob([ta2.value], { type: 'application/json' })); a2.download = 'tm_scenario.json'; a2.click(); } catch (err) { msg = 'Downloads are not available here; use Copy.'; } }
+        else if (act === 'load') { try { var sc2 = JSON.parse(document.getElementById('tmJson').value); if (!sc2 || sc2.tm !== 1) throw new Error('not a TM scenario'); TM.lastScenario = sc2; jsonText = JSON.stringify(sc2, null, 1); TM.play(sc2); msg = 'Loaded and playing.'; } catch (err) { msg = 'Could not load: ' + err.message; } }
+        else if (act === 'setwidth') { TM.setScaleFromWidth(document.getElementById('tmWidth').value); }
+        else if (act === 'assumeg') { TM.setScaleFromGravity(); }
+        else if (act === 'clearscale') { TM.ppm = null; }
+        render();
+      });
+      setInterval(function () {
+        if (panel.hidden) return;
+        var typing = document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'SELECT');
+        if (typing) return;
+        if (tab === 'events' || tab === 'trust' || tab === 'units' || (tab === 'scenario' && (TM.recording || TM.playing))) render();
+      }, 700);
+    })();
 
     function bootStudio() {
       state.sourceImage = generateThinkMechanicsSample();
