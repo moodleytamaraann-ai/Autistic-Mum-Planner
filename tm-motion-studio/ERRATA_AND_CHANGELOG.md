@@ -87,3 +87,15 @@ With every new switch off, V11 matches V10.1 exactly (state and Atmosphere pixel
 - **Tested:** estimators on synthetic images with known answers (light within 1–5°, CCT ordering correct, grain within 2%, horizon within 1.3%); plate effects; one sun; Match plate end to end; layout at 390/768/1440 px; full click-through with 0 errors.
 - **Limits:** real photos are harder than the synthetic tests; light height is not measurable from one image; grey-world fails on single-colour scenes; the dark channel misreads grey and white surfaces; build-up masks come from the depth map and horizon, not true geometry.
 - Register `v1.4` (137 formulas; E-34 to E-38). Licence register updated (Tailwind MIT confirmed).
+
+## V12 (`think_mechanics_motion_visual_fx_studio_v12.html`)
+With every new switch off, V12 matches V11 exactly (same state hash after a seeded run; all 13 tabs open with 0 page errors). Everything below is off by default.
+- **Rainbow and 22° halo** (Environment → Sky and light physics): placed by geometry from the sun position — primary bow ≈42°, secondary ≈51°, colour order from a water Cauchy fit; halo from a 60° ice prism (≈21.8°). Brightness is artistic; angles are physics.
+- **Sun path overlay and time-of-day** (slider and time-lapse): NOAA solar position; golden hour 0–6°, civil/nautical twilight bands.
+- **Planck-law embers and fire:** colour from blackbody temperature via the Wyman–Sloan–Shirley 2013 CIE fit; faint red glow starts near the Draper point (~798 K).
+- **Shot-noise grain** (Plate tab): Poisson–Gaussian model fitted from the plate (Match plate), applied per brightness. **Correction (E-39):** in gamma-encoded output, shadow noise looks stronger mainly because of read noise and the gamma slope, not shot noise alone.
+- **Quantum Lab (new tab):** 2D Schrödinger solver (split-step Fourier, ħ = m = 1), measure on click (Born rule + collapse), tunnelling, double slit built one particle at a time, harmonic well. A teaching model, not a simulation of a real device.
+- **UI:** the studio tab bar now wraps (the new tab was clipped); Quantum Lab restarts itself when the packet leaves the stage.
+- **Tested:** FFT round-trip 1e-15; free packet width error 0.04%, energy drift 2e-13; harmonic well matches theory; sub-barrier tunnelling matches analytic order of magnitude; double-slit fringe spacing within 2%; Born χ²/dof 0.91.
+- **Limits:** above-barrier packet transmission (0.53) is below plane-wave theory (0.67) — energy spread and incomplete exit, E-40; noise fit parameter errors up to ~13% / −33% on synthetic data; Wyman fit is an approximation of the CIE tables; rainbow ignores diffraction; real camera files and device browsers not tested; Canvas 2D (GPU renderer is V13).
+- Register `v1.5` (148 formulas; E-39, E-40).

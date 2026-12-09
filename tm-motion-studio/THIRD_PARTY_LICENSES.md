@@ -50,3 +50,6 @@ Last updated: 2026-12-09 (V11).
 | Garg & Nayar rain streak database (Columbia CAVE) | No licence terms found; treat as research-only until the lab confirms. |
 | Disney cloud data set | CC BY-SA 3.0 (share-alike); also too heavy for the browser. |
 | Pexels, Pixabay, FX Elements, Envato, Adobe Stock, Storyblocks overlays | Not CC0; Pexels and Pixabay prohibit standalone redistribution. Users may load their own licensed plates instead. |
+
+## V12 additions
+No new libraries, data files or assets. New methods are published formulas implemented from scratch: Wyman, Sloan & Shirley (2013) multi-lobe CIE fit (published method, coefficients re-typed from the paper, not a shipped data file); NOAA solar-position algorithm (US government work); Snell/Cauchy optics; Planck's law (physical constants, CODATA). Split-step Fourier is a textbook method; the FFT is our own code.
