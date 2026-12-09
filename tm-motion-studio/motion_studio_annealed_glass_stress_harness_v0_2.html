@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Motion Studio | Annealed Glass Stress Harness v0.2</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1118;--panel:#121c27;--line:#263746;--muted:#91a5b7;--text:#e6eef5;--cyan:#68d9e8;--amber:#ffbd69}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% -20%,#1a3342 0,var(--bg) 55%);color:var(--text);font:14px/1.45 Inter,Segoe UI,Arial,sans-serif}.shell{max-width:1440px;margin:auto;padding:24px}.top{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;margin-bottom:18px}.eyebrow{color:var(--cyan);letter-spacing:.16em;font-size:10px;font-weight:700}.top h1{font-size:25px;margin:5px 0}.sub{color:var(--muted);max-width:780px}.tag{border:1px solid #8a6338;color:var(--amber);padding:7px 10px;border-radius:5px;font-size:11px;white-space:nowrap}.layout{display:grid;grid-template-columns:310px 1fr;gap:16px}.panel{background:linear-gradient(145deg,#152330,#101923);border:1px solid var(--line);border-radius:10px;padding:16px}.panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:#c5d6e4;margin:0 0 14px}.group{margin:0 0 14px}.group label{display:flex;justify-content:space-between;color:#c8d6e1;font-size:12px;margin-bottom:6px}.group small{display:block;color:var(--muted);font-size:10px;margin-top:4px}select,input[type=range]{width:100%}select{background:#0b141d;color:var(--text);border:1px solid #34495a;padding:9px;border-radius:5px}input[type=range]{accent-color:var(--cyan)}.value{color:var(--cyan);font-variant-numeric:tabular-nums}.actions{display:flex;gap:8px;flex-wrap:wrap}.btn{background:#193444;border:1px solid #346071;color:#dffaff;padding:9px 12px;border-radius:5px;cursor:pointer}.btn.secondary{background:#17212c;border-color:#394957;color:#c7d3dd}.btn:hover{filter:brightness(1.2)}.stageWrap{min-width:0}.stageHead{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:10px}.stageHead strong{font-size:13px}.legend{display:flex;gap:12px;color:var(--muted);font-size:10px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}.canvasBox{position:relative;background:#08111a;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:hidden}canvas{display:block;width:100%;height:auto;aspect-ratio:1.28;max-height:620px}.overlay{position:absolute;left:24px;top:22px;color:#b9cbd8;font-size:10px;pointer-events:none}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:10px}.metric{background:#101a24;border:1px solid var(--line);padding:10px;border-radius:7px}.metric span{display:block;color:var(--muted);font-size:10px}.metric b{font-size:15px;font-variant-numeric:tabular-nums}.notes{margin-top:14px;color:var(--muted);font-size:11px}.notice{border-left:2px solid var(--amber);padding:8px 10px;background:#211c16;color:#d8c4a8;margin-top:12px;font-size:11px}.readout{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin-top:8px}.pill{padding:3px 7px;border:1px solid #395263;border-radius:20px;color:#b6dce3}@media(max-width:850px){.layout{grid-template-columns:1fr}.top{display:block}.tag{display:inline-block;margin-top:10px}.metrics{grid-template-columns:repeat(2,1fr)}}
+</style></head><body><main class="shell">
+<header class="top"><div><div class="eyebrow">THINK MECHANICS INTELLIGENCE / MOTION STUDIO</div><h1>Annealed Glass · Transient Stress Field</h1><div class="sub">Standalone reference experiment for a 600 × 900 × 3 mm clear annealed soda-lime glass pane. This stage visualizes a reduced-order plate response only; it does not generate cracks or fragments.</div></div><div class="tag">RESEARCH HARNESS · NOT CALIBRATED</div></header>
+<div class="layout"><aside class="panel"><h2>Experiment inputs</h2>
+<div class="group"><label for="support">Support model</label><select id="support"><option value="ss">Simply supported · modal basis</option><option value="clamped">Clamped · trial shape (not a Ritz solve)</option><option value="compliant">Compliant edge · blended trial shape (illustrative)</option></select><small>Support variants are comparative reduced-order approximations, not validated boundary solvers. The clamped and compliant options change only the mode SHAPE; the simply-supported frequency formula is reused, so their frequencies are not correct for those boundaries.</small></div>
+<div class="group"><label for="impact">Impact location <span class="value" id="impactVal">Centre</span></label><input id="impact" type="range" min="0" max="100" value="50"><small>Moves the contact centre along the pane's long axis.</small></div>
+<div class="group"><label for="contact">Contact footprint</label><select id="contact"><option value="sphere">Rounded / spherical · narrow Gaussian</option><option value="blunt">Blunt face · broad Gaussian</option></select><small>Footprint is a spatial load proxy, not a Hertz contact solution.</small></div>
+<div class="group"><label for="pulse">Pulse duration <span class="value" id="pulseVal">2.0 ms</span></label><input id="pulse" type="range" min="0.5" max="8" step="0.1" value="2"><small>Assumed half-sine loading duration. No measured force-time history supplied.</small></div>
+<div class="group"><label for="force">Peak contact force <span class="value" id="forceVal">250 N</span></label><input id="force" type="range" min="50" max="1500" step="10" value="250"><small>Assumed input for sensitivity exploration only; not a recommended or measured household impact.</small></div>
+<div class="group"><label for="time">Response time <span class="value" id="timeVal">4.0 ms</span></label><input id="time" type="range" min="0" max="40" step="0.25" value="4"><small>Time after pulse start. Modal response is computed from the assumed pulse.</small></div>
+<div class="actions"><button class="btn" id="play">Play response</button><button class="btn secondary" id="reset">Reset</button></div>
+<div class="notice"><b>Interpretation boundary:</b> colour indicates the sign and relative magnitude of the computed face-bending stress proxy. It is not a crack probability, failure threshold, or validated local contact stress.</div>
+</aside>
+<section class="stageWrap"><div class="panel"><div class="stageHead"><strong>Pane face · tensile / compressive bending stress proxy</strong><div class="legend"><span><i class="dot" style="background:#ef6b56"></i>Tension</span><span><i class="dot" style="background:#4d9dd1"></i>Compression</span><span><i class="dot" style="background:#8798a5"></i>Neutral</span></div></div>
+<div class="canvasBox"><canvas id="view" width="1100" height="850" aria-label="Simulated pane bending stress field"></canvas><div class="overlay">TOP FACE · VIEW NORMAL TO PANE</div></div>
+<div class="readout"><span id="status">Ready · no fracture model active</span><span class="pill">SI inputs · 2D thin-plate reduction</span></div>
+<div class="metrics"><div class="metric"><span>Pane mass <small>(calculated)</small></span><b id="mass">4.05 kg</b></div><div class="metric"><span>Flexural rigidity D <small>(calculated)</small></span><b id="rigidity">171.05 N·m</b></div><div class="metric"><span>Peak |stress proxy| <small>(model output)</small></span><b id="peak">—</b></div><div class="metric"><span>Modal terms</span><b>7 × 7</b></div></div>
+<div class="notes">Material source defaults: density 2,500 kg/m³; Young’s modulus 72 GPa; Poisson ratio 0.23. Specimen geometry and baseline properties follow MAT-001. Calculated pane mass = ρLWh. Calculated rigidity = Eh³/[12(1−ν²)]. The force pulse, contact footprint, damping and support-basis approximation are assumptions.</div>
+</div></section></div></main>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id), canvas=$('view'),ctx=canvas.getContext('2d');
+const P={L:.9,W:.6,h:.003,rho:2500,E:72e9,nu:.23};
+const D=P.E*Math.pow(P.h,3)/(12*(1-P.nu*P.nu));
+const mass=P.L*P.W*P.h*P.rho;
+$('mass').textContent=mass.toFixed(2)+' kg';$('rigidity').textContent=D.toFixed(3)+' N·m';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function basis(n,x,support){const q=n*Math.PI*x; if(support==='ss')return Math.sin(q); if(support==='clamped')return Math.pow(Math.sin(Math.PI*x),2)*Math.cos((n-1)*Math.PI*x); return .55*Math.sin(q)+.45*Math.pow(Math.sin(Math.PI*x),2)*Math.cos((n-1)*Math.PI*x);}
+function d2(fn,x,eps=1e-4){return (fn(x+eps)-2*fn(x)+fn(x-eps))/(eps*eps)}
+function pulseResponse(omega,t,duration){
+ // Closed-form response of  y'' + 2*zeta*w*y' + w^2*y = f(t),  f = sin(pi t/T) for 0<=t<=T, else 0, y(0)=y'(0)=0 (zeta = 0.035, assumed).
+ // v0.1 integrated this with 240 fixed Euler steps whatever t was; at t=40 ms the 7x7 mode had w*dt ~ 1.5 (about 4 steps per period).
+ if(t<=0)return 0;const z=.035,w=omega,T=duration,W=Math.PI/T,wd=w*Math.sqrt(1-z*z);
+ const del=(w*w-W*W)*(w*w-W*W)+Math.pow(2*z*w*W,2),A=(w*w-W*W)/del,B=-2*z*w*W/del;
+ const C1=-B,C2=(-A*W+z*w*C1)/wd;
+ const ph1=tt=>{const e=Math.exp(-z*w*tt),c=Math.cos(wd*tt),s=Math.sin(wd*tt);
+  const y=A*Math.sin(W*tt)+B*Math.cos(W*tt)+e*(C1*c+C2*s);
+  const v=A*W*Math.cos(W*tt)-B*W*Math.sin(W*tt)+e*(-z*w*(C1*c+C2*s)+wd*(-C1*s+C2*c));return [y,v];};
+ if(t<=T)return ph1(t)[0];
+ const [yT,vT]=ph1(T),D1=yT,D2=(vT+z*w*yT)/wd,tau=t-T,e=Math.exp(-z*w*tau);
+ return e*(D1*Math.cos(wd*tau)+D2*Math.sin(wd*tau));}
+function field(){const support=$('support').value,impact=Number($('impact').value)/100,contact=$('contact').value,force=Number($('force').value),duration=Number($('pulse').value)/1000,t=Number($('time').value)/1000;
+ const sigma=contact==='sphere'?.018:.045, x0=.08+.84*impact,y0=.5, nx=7,ny=7, modes=[];let max=0;
+ for(let m=1;m<=nx;m++)for(let n=1;n<=ny;n++){
+  const kx=m*Math.PI/P.L,ky=n*Math.PI/P.W,k2=kx*kx+ky*ky,omega=Math.sqrt(D/(P.rho*P.h))*k2;
+  const phi0=basis(m,x0,support)*basis(n,y0,support);
+  const footprint=Math.exp(-.5*(kx*kx+ky*ky)*sigma*sigma);
+  const amp=4*force/(P.rho*P.h*P.L*P.W)*phi0*footprint;
+  const resp=pulseResponse(omega,t,duration);
+  modes.push({m,n,amp,resp,omega});
+ }
+ const nxp=88,nyp=58,values=[];
+ for(let j=0;j<nyp;j++)for(let i=0;i<nxp;i++){
+  const x=(i+.5)/nxp,y=(j+.5)/nyp;let sxx=0,syy=0;
+  for(const md of modes){const fx=z=>basis(md.m,z,support),fy=z=>basis(md.n,z,support);const bx=d2(fx,x),by=d2(fy,y),shape=md.amp*md.resp;
+   // Top-face bending stress from curvature: sigma_x = E*z/(1-nu^2)*(w_xx + nu*w_yy).
+   sxx+=P.E*(P.h/2)/(1-P.nu*P.nu)*shape*(bx/(P.L*P.L)+P.nu*by/(P.W*P.W));
+   syy+=P.E*(P.h/2)/(1-P.nu*P.nu)*shape*(by/(P.W*P.W)+P.nu*bx/(P.L*P.L));
+  }
+  const v=(sxx+syy)/2;values.push(v);max=Math.max(max,Math.abs(v));
+ }
+ return {values,max,support,t,impact};
+}
+function draw(){const r=field(),w=canvas.width,h=canvas.height,pad=90,paneW=850,paneH=566;ctx.clearRect(0,0,w,h);ctx.fillStyle='#08111a';ctx.fillRect(0,0,w,h);
+ const cellW=paneW/88,cellH=paneH/58;for(let j=0;j<58;j++)for(let i=0;i<88;i++){const v=r.values[j*88+i],a=Math.abs(v)/(r.max||1),alpha=.12+.82*a;if(v>0)ctx.fillStyle=`rgba(239,107,86,${alpha})`;else ctx.fillStyle=`rgba(77,157,209,${alpha})`;ctx.fillRect(pad+i*cellW,pad+j*cellH,cellW+1,cellH+1);}
+ ctx.strokeStyle='#a8c1d0';ctx.lineWidth=2;ctx.strokeRect(pad,pad,paneW,paneH);
+ const ix=pad+r.impact*paneW,iy=pad+paneH*.5;ctx.strokeStyle='#f5d28d';ctx.lineWidth=2;ctx.beginPath();ctx.arc(ix,iy,10,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(ix-17,iy);ctx.lineTo(ix+17,iy);ctx.moveTo(ix,iy-17);ctx.lineTo(ix,iy+17);ctx.stroke();
+ ctx.fillStyle='#a8bac8';ctx.font='14px Segoe UI';ctx.fillText('900 mm',pad+paneW/2-22,pad+paneH+28);ctx.save();ctx.translate(pad-30,pad+paneH/2);ctx.rotate(-Math.PI/2);ctx.fillText('600 mm',-24,0);ctx.restore();
+ $('peak').textContent=(r.max/1e6).toFixed(3)+' MPa*';$('status').textContent=`${r.support} basis · t = ${(r.t*1000).toFixed(2)} ms · comparative response only`;
+}
+function updateLabels(){$('impactVal').textContent=Number($('impact').value)===50?'Centre':Number($('impact').value)+'% along length';$('pulseVal').textContent=Number($('pulse').value).toFixed(1)+' ms';$('forceVal').textContent=$('force').value+' N';$('timeVal').textContent=Number($('time').value).toFixed(2)+' ms';}
+['support','impact','contact','pulse','force','time'].forEach(id=>$(id).addEventListener('input',()=>{updateLabels();draw();}));
+$('reset').addEventListener('click',()=>{ $('support').value='ss';$('impact').value=50;$('contact').value='sphere';$('pulse').value=2;$('force').value=250;$('time').value=4;updateLabels();draw();});
+let raf=null; $('play').addEventListener('click',()=>{if(raf){cancelAnimationFrame(raf);raf=null;$('play').textContent='Play response';return;} $('play').textContent='Pause response';const start=performance.now(),base=Number($('time').value);const tick=now=>{const t=(base+(now-start)/12)%40;$('time').value=t;updateLabels();draw();raf=requestAnimationFrame(tick);};raf=requestAnimationFrame(tick);});
+updateLabels();draw();
+// Expose pure helpers for the local numerical smoke test without external dependencies.
+window.__glassHarness={mass,D,basis,pulseResponse,params:P};
+})();
+</script></body></html>

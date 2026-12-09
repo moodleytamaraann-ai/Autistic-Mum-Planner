@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Think Mechanics · Motion &amp; Visual FX Studio (Three-Formula Experiment v0.4)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Cinzel', 'Georgia', 'serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          },
+          colors: {
+            studio: {
+              bg: '#0c0b0a',
+              panel: '#141210',
+              card: '#1c1916',
+              border: '#2d2822',
+              gold: '#d4af37',
+              ivory: '#f7f3eb'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --surface-canvas: #0b0a09;
+      --surface-panel: #141210;
+      --surface-card: #1d1a16;
+      --surface-elevated: #26221d;
+      --border-subtle: #332d26;
+      --border-strong: #574d40;
+      --text-primary: #f7f4ee;
+      --text-secondary: #cbc3b8;
+      --text-muted: #a3998c;
+      --action-primary-bg: #eab308;
+      --action-primary-text: #0b0a09;
+      --status-success: #34d399;
+      --status-warning: #fbbf24;
+      --status-danger: #fb7185;
+      --focus-ring: #fde047;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background-color: var(--surface-canvas);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 15px;
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible,
+    label:focus-within {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+    .font-mono,
+    #videoTimecode,
+    #timelineClock {
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--border-subtle);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--action-primary-bg);
+      border: 2px solid var(--surface-canvas);
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(234, 179, 8, 0.45);
+    }
+    .studio-select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23eab308'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.65rem center;
+      background-size: 0.95rem;
+      padding-right: 2.1rem;
+      min-height: 32px;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .parallax-plane {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transform-origin: center center;
+      will-change: transform, filter;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-amber-400 selection:text-stone-950">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-40 bg-studio-bg/95 backdrop-blur-md border-b border-studio-border px-4 lg:px-6 py-3">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-300 via-amber-500 to-amber-700 p-[1px] shadow-lg shadow-amber-500/15">
+          <div class="w-full h-full rounded-[11px] bg-studio-bg flex items-center justify-center">
+            <svg class="w-6 h-6 text-amber-400" viewBox="0 0 40 40" fill="none">
+              <circle cx="20" cy="20" r="16" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.55"/>
+              <circle cx="20" cy="20" r="11" stroke="currentColor" stroke-width="1.2" stroke-dasharray="14 4"/>
+              <circle cx="20" cy="20" r="6" stroke="currentColor" stroke-width="1.2"/>
+              <path d="M20 2V7M20 33V38M2 20H7M33 20H38" stroke="currentColor" stroke-width="1.2"/>
+            </svg>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-display text-sm sm:text-base font-bold tracking-wider text-studio-ivory">THINK MECHANICS</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">THREE-FORMULA EXP v0.4 (CORRECTED)</span>
+          </div>
+        </div>
+      </div>
+
+      <nav id="studioModuleNav" class="flex items-center gap-1 bg-studio-panel p-1 rounded-xl border border-studio-border overflow-x-auto no-scrollbar max-w-full">
+        <button type="button" data-studio-tab="parallax" class="studio-tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-stone-300 hover:text-white transition whitespace-nowrap">
+          2.5D Depth
+        </button>
+        <button type="button" data-studio-tab="cgi" class="studio-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-400 text-stone-950 transition whitespace-nowrap">
+          Shatter &amp; Weather (3-Formula)
+        </button>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <button type="button" id="btnSampleScene" class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-studio-card hover:bg-stone-800 text-amber-200 border border-studio-border transition">
+          Emblem
+        </button>
+        <button type="button" id="btnValleySample" class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-studio-card hover:bg-stone-800 text-sky-200 border border-studio-border transition">
+          3D Valley
+        </button>
+        <label for="globalUploadInput" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-400 hover:bg-amber-300 text-stone-950 cursor-pointer transition shadow-md shadow-amber-500/15 whitespace-nowrap">
+          Upload Photo / Video
+          <input id="globalUploadInput" type="file" accept="image/*,video/*" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <!-- MODULE 1: 2.5D PARALLAX DEPTH WORKSPACE -->
+  <main id="parallaxWorkspace" class="hidden flex-1 max-w-[1600px] w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <section class="lg:col-span-8 flex flex-col gap-4">
+      <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 shadow-xl flex flex-col gap-3.5">
+        <div class="flex items-center justify-between pb-3 border-b border-studio-border">
+          <h1 class="text-sm font-semibold text-white">2.5D Depth Projection &amp; Optical Stage</h1>
+        </div>
+        <div id="parallaxStage" class="relative w-full aspect-video rounded-xl overflow-hidden bg-stone-950 border border-studio-border select-none touch-none">
+          <canvas id="canvasFar" class="parallax-plane"></canvas>
+          <canvas id="canvasMid" class="parallax-plane"></canvas>
+          <canvas id="canvasNear" class="parallax-plane"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODULE 4C: CGI FRACTURE, BULLET-TIME & NEWTONIAN PHYSICS LAB (THREE-FORMULA EXPERIMENT) -->
+  <section id="cgiWorkspace" class="flex-1 max-w-[1600px] w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div class="lg:col-span-8 flex flex-col gap-4">
+      <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 shadow-xl flex flex-col gap-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-studio-border">
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-base font-semibold text-white">Shatter, Slow-Motion &amp; Weather (Fracture & Three-Formula Testbed)</h2>
+            <span id="cgiStatePill" class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-stone-800 text-stone-200 border border-stone-600">Status: None</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btnCgiDetonate" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-400 hover:bg-amber-300 text-stone-950 transition">
+              Shatter Image
+            </button>
+            <button type="button" id="btnCgiBulletTime" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-studio-card hover:bg-stone-800 text-sky-200 border border-studio-border transition">
+              Ultra Slow-Mo
+            </button>
+            <button type="button" id="btnCgiReassemble" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-studio-card hover:bg-stone-800 text-emerald-200 border border-studio-border transition">
+              Rebuild Pieces
+            </button>
+            <button type="button" id="btnCgiClearEffect" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/40 transition">
+              Remove All
+            </button>
+          </div>
+        </div>
+        <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-stone-950 border border-studio-border select-none touch-none">
+          <canvas id="cgiCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+          <div id="cgiTelemetryOverlay" class="absolute top-3 left-3 px-2.5 py-1 rounded-lg text-[11px] font-mono bg-stone-950/85 text-amber-300 border border-amber-400/30 pointer-events-none">
+            dt_f: 1.000 | Active: 0 | MaxSpd: 0.0
+          </div>
+          <div class="absolute bottom-3 left-3 px-2.5 py-1 rounded-full text-xs font-medium bg-stone-950/85 text-stone-100 backdrop-blur-md border border-white/15 pointer-events-none">
+            Click anywhere on the image to shatter or poke elastic-gel nodes
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="studio-inspector-rack lg:col-span-4 flex flex-col gap-4">
+      <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 shadow-xl space-y-3.5">
+        <h3 class="text-sm font-semibold text-amber-300">Shatter, Speed &amp; Weather Controls</h3>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="selectFractureCause" class="text-xs text-stone-300 block mb-1">Impact / Failure Cause</label>
+            <select id="selectFractureCause" class="studio-select w-full bg-studio-bg border border-studio-border rounded-xl px-2.5 py-2 text-xs font-medium text-white">
+              <option value="bullet">Projectile impact</option>
+              <option value="hammer" selected>Hammer strike</option>
+              <option value="blast">Pressure blast</option>
+              <option value="thermal">Thermal / internal stress</option>
+            </select>
+          </div>
+          <div>
+            <label for="selectCgiMaterial" class="text-xs text-stone-300 block mb-1">Break Style</label>
+            <select id="selectCgiMaterial" class="studio-select w-full bg-studio-bg border border-studio-border rounded-xl px-2.5 py-2 text-xs font-medium text-white focus:outline-none focus:border-amber-400">
+              <option value="none" selected>None</option>
+              <option value="voronoi-stone">Stone Tiles</option>
+              <option value="radial-glass">Cracked Glass</option>
+              <option value="shredded-metal">Metal Strips</option>
+              <option value="elastic-gel">Bouncy Gel (Formula 3)</option>
+            </select>
+          </div>
+          <div>
+            <label for="selectCgiForce" class="text-xs text-stone-300 block mb-1">Movement Force</label>
+            <select id="selectCgiForce" class="studio-select w-full bg-studio-bg border border-studio-border rounded-xl px-2.5 py-2 text-xs font-medium text-white focus:outline-none focus:border-amber-400">
+              <option value="radial" selected>Outward Blast</option>
+              <option value="vortex">Spinning Tornado</option>
+              <option value="wave">Floating Wave</option>
+              <option value="magnetic-pointer">Follow Mouse Cursor</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="selectCgiWeather" class="text-xs text-stone-300 block mb-1">Weather Overlay</label>
+            <select id="selectCgiWeather" class="studio-select w-full bg-studio-bg border border-studio-border rounded-xl px-2.5 py-2 text-xs font-medium text-white focus:outline-none focus:border-amber-400">
+              <option value="none" selected>None</option>
+              <option value="rain">Raindrops</option>
+              <option value="snow">Falling Snowflakes</option>
+              <option value="embers">Floating Fire Embers</option>
+            </select>
+          </div>
+          <div class="flex items-end">
+            <button type="button" id="btnCgiHoverToggle" class="w-full py-2 px-2.5 rounded-xl text-xs font-medium bg-studio-card hover:bg-stone-800 text-stone-200 border border-studio-border transition">
+              Zero Gravity: Off
+            </button>
+          </div>
+        </div>
+
+        <!-- Formula 2 & Formula 3 Tuned Screen-Space Controls -->
+        <div class="bg-studio-card p-2.5 rounded-xl border border-amber-400/25 space-y-2.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-300">Formula 2 Screen-Space Drag &amp; Formula 3 Connected Mesh</div><p class="text-[10px] text-stone-400">Drag coefficient is artistic screen-space tuning (px per 60 Hz frame), not SI-calibrated aerodynamics; v0.4 uses a monotone semi-implicit drag update. Gel is a 2D connected mass-spring lattice with pinned edges, not a continuum membrane solver. All values on this panel are ARTISTIC TUNING.</p>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-stone-300">Screen-Space Drag Coeff (k_d · Shards)</span>
+              <span id="valCgiDrag" class="font-mono text-amber-400">0.0022</span>
+            </div>
+            <input id="sliderCgiDrag" type="range" min="0" max="120" value="22" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-stone-300">Mesh Structural Stiffness (k)</span>
+              <span id="valCgiStiffness" class="font-mono text-emerald-400">0.18</span>
+            </div>
+            <input id="sliderCgiStiffness" type="range" min="2" max="45" value="18" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-stone-300">Mesh Node Damping (c)</span>
+              <span id="valCgiGelDamping" class="font-mono text-emerald-400">0.14</span>
+            </div>
+            <input id="sliderCgiGelDamping" type="range" min="2" max="40" value="14" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-stone-300">Structural link ratio (x k) — artistic</span>
+              <span id="valGelStruct" class="font-mono text-emerald-400">0.300</span>
+            </div>
+            <input id="sliderGelStruct" type="range" min="5" max="100" value="30" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-stone-300">Shear link ratio (x k) — artistic</span>
+              <span id="valGelShear" class="font-mono text-emerald-400">0.120</span>
+            </div>
+            <input id="sliderGelShear" type="range" min="0" max="50" value="12" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-stone-300">Bend link ratio (x k) — artistic</span>
+              <span id="valGelBend" class="font-mono text-emerald-400">0.045</span>
+            </div>
+            <input id="sliderGelBend" type="range" min="0" max="200" value="45" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-stone-300">Anchor return k_a (not internal elasticity)</span>
+              <span id="valGelAnchor" class="font-mono text-emerald-400">0.018</span>
+            </div>
+            <input id="sliderGelAnchor" type="range" min="0" max="100" value="18" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-stone-300">Link damping c_s (spring axis)</span>
+              <span id="valGelLinkDamp" class="font-mono text-emerald-400">0.018</span>
+            </div>
+            <input id="sliderGelLinkDamp" type="range" min="0" max="100" value="18" class="w-full" />
+          </div>
+        </div>
+
+        <div class="space-y-2.5 pt-1 border-t border-studio-border">
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-stone-300">Time Dilation (Slow-Mo &harr; Speed)</span>
+              <span id="valCgiTime" class="font-mono text-sky-400">1.00x</span>
+            </div>
+            <input id="sliderCgiTime" type="range" min="0" max="200" value="100" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-stone-300">Blast Impulse / Elasticity</span>
+              <span id="valCgiBlast" class="font-mono text-amber-400">65%</span>
+            </div>
+            <input id="sliderCgiBlast" type="range" min="15" max="130" value="65" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-stone-300">Gravity (Anti-G &harr; Earth)</span>
+              <span id="valCgiGravity" class="font-mono text-amber-400">0.28</span>
+            </div>
+            <input id="sliderCgiGravity" type="range" min="-50" max="100" value="28" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-stone-300">Lateral Wind Force</span>
+              <span id="valCgiWind" class="font-mono text-amber-400">0.00</span>
+            </div>
+            <input id="sliderCgiWind" type="range" min="-100" max="100" value="0" class="w-full" />
+          </div>
+        </div>
+      </div>
+      <details class="bg-studio-card p-2.5 rounded-xl border border-studio-border text-[11px] text-stone-300">
+        <summary class="cursor-pointer text-amber-300 font-semibold">v0.4 change log (corrections to v0.3)</summary>
+        <ul class="list-disc pl-4 mt-2 space-y-1">
+          <li><b>Formula 2</b> <code>computeQuadraticDragAccel</code>: monotone semi-implicit update v_rel/(1+c|v_rel|dt). v0.3 explicit form reversed direction above c|v|dt&gt;1 and diverged above 2.</li>
+          <li><b>Formula 1</b> <code>mainLoop</code>: real-time cap = substep budget / time scale; dropped time is counted and displayed instead of silently discarded.</li>
+          <li><b>Formula 3</b> <code>stepAndRenderCgiSubstep</code>: link ratios, anchor and link damping are exposed (were hard-coded 0.30 / 0.12 / 0.045 / 0.018 / 0.018). <code>meshStabilityDiagnostics</code> reports the Gershgorin bound on omega*h (must be &lt; 2).</li>
+          <li><b>HUD</b>: active-particle and max-speed readouts restored (v0.3 overwrote them every frame).</li>
+          <li><b>Time scale</b>: slider minimum is now 0 (true pause: physics stops, rendering and UI stay live); v0.3 stopped at 0.02x.</li>
+          <li>Not changed: rendering still runs inside each substep; no SI aerodynamic mode; no experimental validation is claimed.</li>
+        </ul>
+      </details>
+    </aside>
+  </section>
+
+  <div id="studioToast" class="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-stone-900/95 border border-amber-400/40 text-xs font-medium text-amber-200 shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    const STAGE_W = 1280;
+    const STAGE_H = 720;
+
+    const canvasFar = document.getElementById('canvasFar');
+    const canvasMid = document.getElementById('canvasMid');
+    const canvasNear = document.getElementById('canvasNear');
+    const cgiCanvas = document.getElementById('cgiCanvas');
+
+    const state = {
+      activeTab: 'cgi',
+      sourceImage: null,
+      cgi: {
+        material: 'none',
+        fractureCause: 'hammer',
+        forceField: 'radial',
+        weather: 'none',
+        hoverActive: false,
+        timeScale: 1.0,
+        lastTs: null, accumulator: 0, fixedStep: 1/120, maxSubsteps: 8, droppedRealSeconds: 0, lastActive: 0, lastMaxSpeed: 0,
+        renderFps: 0, overloadCount: 0, substepsLastFrame: 0,
+        frameCounterTs: null, frameCounter: 0,
+        blastForce: 0.65,
+        gravity: 0.28,
+        wind: 0.0,
+        shardDragCoeff: 0.0022, // Formula 2: tuned screen-space effective drag coefficient for broad shards
+        debrisDragCoeff: 0.0055,// Formula 2: higher effective drag/mass ratio for lighter secondary debris
+        gelStiffness: 0.18,     // Formula 3: linear spring constant k (bounded <= 0.45 for explicit stability)
+        gelDamping: 0.14,       // Formula 3: viscous damping coefficient c (node velocity damping; artistic tuning)
+        gelStructRatio: 0.30,   // Formula 3: structural link stiffness = k * ratio (artistic tuning)
+        gelShearRatio: 0.12,    // Formula 3: shear (diagonal) link stiffness = k * ratio (artistic tuning)
+        gelBendRatio: 0.045,    // Formula 3: bend (2-apart) link stiffness = k * ratio (artistic tuning)
+        gelAnchor: 0.018,       // Formula 3: optional return-to-home anchor k_a (NOT internal elasticity)
+        gelLinkDamp: 0.018,     // Formula 3: spring-axis damping c_s per link
+        shards: [],
+        debris: [],
+        firePuffs: [],
+        smokePuffs: [],
+        softNodes: [], softLinks: [],
+        softCols: 18,
+        softRows: 11,
+        exploded: false,
+        reassembling: false,
+        sourceCanvas: null,
+        shockwave: { x: 0, y: 0, r: 0, alpha: 0 },
+        pointer: { x: STAGE_W / 2, y: STAGE_H / 2, down: false },
+        weatherParticles: Array.from({ length: 180 }, (_, idx) => {
+          const depthLayer = idx < 80 ? 0 : idx < 155 ? 1 : 2;
+          const z = depthLayer === 0 ? 0.35 + Math.random() * 0.25 : depthLayer === 1 ? 0.65 + Math.random() * 0.35 : 1.15 + Math.random() * 0.5;
+          return { x: Math.random() * STAGE_W, y: Math.random() * STAGE_H, z, depthLayer, radius: 1.5 + z * 2, phase: Math.random() * Math.PI * 2, freq: 0.8 + Math.random(), rot: 0, spin: (Math.random() - 0.5) * 0.05 };
+        })
+      }
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('studioToast');
+      if (!el) return;
+      el.textContent = msg;
+      el.style.opacity = '1';
+      setTimeout(() => { el.style.opacity = '0'; }, 3000);
+    }
+
+    function generateThinkMechanicsSample() {
+      const c = document.createElement('canvas');
+      c.width = STAGE_W;
+      c.height = STAGE_H;
+      const ctx = c.getContext('2d');
+      const bg = ctx.createRadialGradient(STAGE_W * 0.5, STAGE_H * 0.5, 40, STAGE_W * 0.5, STAGE_H * 0.5, STAGE_W * 0.65);
+      bg.addColorStop(0, '#2a2117');
+      bg.addColorStop(0.55, '#13100d');
+      bg.addColorStop(1, '#070605');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+
+      const cx = STAGE_W * 0.5;
+      const cy = STAGE_H * 0.46;
+      [195, 150, 108, 66].forEach((rad, idx) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = idx % 2 === 0 ? 'rgba(212, 175, 55, 0.85)' : 'rgba(247, 243, 235, 0.55)';
+        ctx.lineWidth = idx === 0 ? 3 : 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, rad, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      ctx.fillStyle = '#f7f3eb';
+      ctx.font = '700 44px Cinzel, Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('THINK MECHANICS', cx, STAGE_H * 0.80);
+      return c;
+    }
+
+    function generateVolumetricValleySample() {
+      const c = document.createElement('canvas');
+      c.width = STAGE_W;
+      c.height = STAGE_H;
+      const ctx = c.getContext('2d');
+      const sky = ctx.createLinearGradient(0, 0, 0, STAGE_H * 0.72);
+      sky.addColorStop(0, '#090d16');
+      sky.addColorStop(0.55, '#2b1d12');
+      sky.addColorStop(1, '#b4691e');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+      return c;
+    }
+
+    function getCompositeSourceCanvas() {
+      const c = document.createElement('canvas');
+      c.width = STAGE_W;
+      c.height = STAGE_H;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#090807';
+      ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+      if (state.sourceImage) {
+        const sw = state.sourceImage.videoWidth || state.sourceImage.naturalWidth || state.sourceImage.width || STAGE_W;
+        const sh = state.sourceImage.videoHeight || state.sourceImage.naturalHeight || state.sourceImage.height || STAGE_H;
+        const scale = Math.max(STAGE_W / sw, STAGE_H / sh);
+        ctx.drawImage(state.sourceImage, (STAGE_W - sw * scale) * 0.5, (STAGE_H - sh * scale) * 0.5, sw * scale, sh * scale);
+      }
+      return c;
+    }
+
+    // =========================================================================
+    // CGI FRACTURE, SECONDARY DEBRIS & ELASTIC-GEL SOFT BODY (THREE-FORMULA EXP)
+    // =========================================================================
+    function updateCgiStateBadge() {
+      const pill = document.getElementById('cgiStatePill');
+      if (!pill) return;
+      const parts = [];
+      if (state.cgi.material === 'elastic-gel') parts.push('Elastic-Gel (Spring-Damper)');
+      else if (state.cgi.exploded) parts.push(`Shattered: ${state.cgi.material}`);
+      else if (state.cgi.reassembling) parts.push('Rebuilding');
+      else if (state.cgi.material !== 'none') parts.push(`Ready: ${state.cgi.material}`);
+      if (state.cgi.weather !== 'none') parts.push(`Weather: ${state.cgi.weather}`);
+      pill.textContent = parts.length ? `Status: ${parts.join(' · ')}` : 'Status: None';
+    }
+
+    function buildSoftBodyGrid() {
+      const cols = state.cgi.softCols;
+      const rows = state.cgi.softRows;
+      const nodes = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = (c / (cols - 1)) * STAGE_W;
+          const y = (r / (rows - 1)) * STAGE_H;
+          // Pin perimeter border nodes so the elastic gel membrane stays anchored to the frame
+          const pinned = (r === 0 || r === rows - 1 || c === 0 || c === cols - 1);
+          nodes.push({
+            homeX: x,
+            homeY: y,
+            x,
+            y,
+            vx: 0,
+            vy: 0,
+            mass: 1.0,
+            pinned
+          });
+        }
+      }
+      state.cgi.softNodes = nodes;
+      const links = [];
+      const idx = (r,c) => r * cols + c;
+      const link = (a,b,kind) => {
+        const A=nodes[a], B=nodes[b];
+        links.push({a,b,kind,rest:Math.hypot(B.homeX-A.homeX,B.homeY-A.homeY)});
+      };
+      for(let r=0;r<rows;r++) for(let c=0;c<cols;c++) {
+        if(c+1<cols) link(idx(r,c),idx(r,c+1),'structural');
+        if(r+1<rows) link(idx(r,c),idx(r+1,c),'structural');
+        if(r+1<rows && c+1<cols) {
+          link(idx(r,c),idx(r+1,c+1),'shear');
+          link(idx(r,c+1),idx(r+1,c),'shear');
+        }
+        if(c+2<cols) link(idx(r,c),idx(r,c+2),'bend');
+        if(r+2<rows) link(idx(r,c),idx(r+2,c),'bend');
+      }
+      state.cgi.softLinks=links;
+    }
+
+    // Fracture geometry: irregular Voronoi cells, biased by the failure mechanism.
+    // This is a controllable 2D fracture approximation, not a 3D crack solver.
+    function clipVoronoiCell(poly, site, other) {
+      const nx = other.x - site.x, ny = other.y - site.y;
+      const limit = (other.x*other.x + other.y*other.y - site.x*site.x - site.y*site.y) * 0.5;
+      const out = [];
+      for (let i=0;i<poly.length;i++) {
+        const a=poly[i], b=poly[(i+1)%poly.length];
+        const da=nx*a.x+ny*a.y-limit, db=nx*b.x+ny*b.y-limit;
+        const ina=da<=1e-7, inb=db<=1e-7;
+        if(ina) out.push(a);
+        if(ina!==inb) { const t=da/(da-db); out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}); }
+      }
+      return out;
+    }
+    function buildFractureSites(ix,iy,cause,material) {
+      const sites=[];
+      const rand=(a,b)=>a+Math.random()*(b-a);
+      const add=(x,y)=>sites.push({x:Math.max(3,Math.min(STAGE_W-3,x)),y:Math.max(3,Math.min(STAGE_H-3,y))});
+      if(cause==='bullet' && material==='radial-glass') {
+        // Dense impact zone, radial spokes and offset ring sites create small central pieces
+        add(ix,iy);
+        for(let ring=1;ring<=4;ring++) {
+          const count=ring===1?9:ring===2?15:ring===3?22:28;
+          const radius=ring*34;
+          for(let j=0;j<count;j++){const a=(j/count)*Math.PI*2+rand(-0.10,0.10);const r=radius*rand(0.82,1.18);add(ix+Math.cos(a)*r,iy+Math.sin(a)*r);}
+        }
+        for(let i=0;i<34;i++){const a=rand(0,Math.PI*2),r=Math.sqrt(rand(0,1))*Math.max(STAGE_W,STAGE_H)*0.62;add(ix+Math.cos(a)*r,iy+Math.sin(a)*r);}
+      } else {
+        const count=cause==='hammer'?88:cause==='bullet'?105:cause==='blast'?96:112;
+        for(let i=0;i<count;i++) {
+          let x,y;
+          if(cause==='hammer') { const a=rand(0,Math.PI*2),r=Math.sqrt(rand(0,1))*260; x=ix+Math.cos(a)*r;y=iy+Math.sin(a)*r; }
+          else if(cause==='bullet') { const a=rand(0,Math.PI*2),r=Math.sqrt(rand(0,1))*330; x=ix+Math.cos(a)*r;y=iy+Math.sin(a)*r; }
+          else { x=rand(0,STAGE_W);y=rand(0,STAGE_H); }
+          add(x,y);
+        }
+      }
+      // Keep edge coverage stable and prevent giant unbounded cells.
+      [[0,0],[STAGE_W/2,0],[STAGE_W,0],[0,STAGE_H/2],[STAGE_W,STAGE_H/2],[0,STAGE_H],[STAGE_W/2,STAGE_H],[STAGE_W,STAGE_H]].forEach(([x,y])=>add(x,y));
+      return sites;
+    }
+    function createFracturePolygons(ix,iy) {
+      const cause=state.cgi.fractureCause, material=state.cgi.material;
+      const sites=buildFractureSites(ix,iy,cause,material);
+      const cells=[];
+      for(let i=0;i<sites.length;i++) {
+        let poly=[{x:0,y:0},{x:STAGE_W,y:0},{x:STAGE_W,y:STAGE_H},{x:0,y:STAGE_H}];
+        for(let j=0;j<sites.length && poly.length;j++) if(i!==j) poly=clipVoronoiCell(poly,sites[i],sites[j]);
+        if(poly.length<3) continue;
+        const area=Math.abs(poly.reduce((a,p,k)=>{const q=poly[(k+1)%poly.length];return a+p.x*q.y-q.x*p.y;},0))*0.5;
+        if(area<20) continue;
+        const cx=poly.reduce((a,p)=>a+p.x,0)/poly.length, cy=poly.reduce((a,p)=>a+p.y,0)/poly.length;
+        cells.push({poly:poly.map(p=>({x:p.x-cx,y:p.y-cy})),homeX:cx,homeY:cy,area});
+      }
+      return cells;
+    }
+
+    function buildCgiFractureShards() {
+      state.cgi.sourceCanvas = getCompositeSourceCanvas();
+      state.cgi.exploded = false;
+      state.cgi.reassembling = false;
+      state.cgi.shards = [];
+      state.cgi.debris = [];
+      state.cgi.firePuffs = [];
+      state.cgi.smokePuffs = [];
+
+      if (state.cgi.material === 'elastic-gel') {
+        buildSoftBodyGrid();
+        updateCgiStateBadge();
+        return;
+      }
+
+      const cells = createFracturePolygons(STAGE_W*0.5, STAGE_H*0.5);
+      cells.forEach(cell => {
+        const mass = Math.max(0.18, cell.area / 9000);
+        state.cgi.shards.push({
+          homeX: cell.homeX, homeY: cell.homeY, x: cell.homeX, y: cell.homeY,
+          poly: cell.poly, area: cell.area,
+          sx: 0, sy: 0, w: 0, h: 0,
+          vx: 0, vy: 0, rot: 0, vrot: 0, mass
+        });
+      });
+      updateCgiStateBadge();
+    }
+
+    function applyGelImpulseAt(ix, iy) {
+      if (!state.cgi.softNodes.length) buildSoftBodyGrid();
+      const power = state.cgi.blastForce * 38;
+      state.cgi.shockwave = { x: ix, y: iy, r: 10, alpha: 0.85 };
+      state.cgi.softNodes.forEach(node => {
+        if (node.pinned) return;
+        const dx = node.x - ix;
+        const dy = node.y - iy;
+        const dist = Math.max(18, Math.hypot(dx, dy));
+        if (dist < 380) {
+          const falloff = Math.pow(1 - dist / 380, 1.5);
+          node.vx += (dx / dist) * power * falloff;
+          node.vy += (dy / dist) * power * falloff;
+        }
+      });
+    }
+
+    function detonateCgiAt(ix, iy) {
+      if (state.cgi.material === 'elastic-gel') {
+        applyGelImpulseAt(ix, iy);
+        return;
+      }
+      if (state.cgi.material === 'none') {
+        state.cgi.material = 'voronoi-stone';
+        document.getElementById('selectCgiMaterial').value = 'voronoi-stone';
+      }
+      if (!state.cgi.shards.length) buildCgiFractureShards();
+      state.cgi.exploded = true;
+      state.cgi.reassembling = false;
+      state.cgi.shockwave = { x: ix, y: iy, r: 10, alpha: 0.9 };
+      const cause = state.cgi.fractureCause;
+      const cells = createFracturePolygons(ix,iy);
+      state.cgi.shards = cells.map(cell => ({
+        homeX:cell.homeX,homeY:cell.homeY,x:cell.homeX,y:cell.homeY,
+        poly:cell.poly,area:cell.area,sx:0,sy:0,w:0,h:0,
+        vx:0,vy:0,rot:0,vrot:0,mass:Math.max(0.18,cell.area/9000)
+      }));
+      const power = state.cgi.blastForce * (cause==='bullet'?48:cause==='hammer'?25:cause==='blast'?42:12);
+      const impactDir = cause==='bullet' ? 0.88 : cause==='hammer' ? 0.58 : cause==='blast' ? 1 : 0.18;
+      state.cgi.shards.forEach(sh => {
+        const dx=sh.homeX-ix, dy=sh.homeY-iy;
+        const dist=Math.max(8,Math.hypot(dx,dy));
+        const falloff=cause==='bullet'?Math.exp(-dist/260):cause==='hammer'?Math.exp(-dist/390):cause==='blast'?Math.max(0.12,1-dist/1050):0.12+Math.random()*0.12;
+        const radial=power*impactDir*falloff/Math.sqrt(sh.mass);
+        const tangential=(cause==='hammer'?0.10:cause==='bullet'?0.035:0.02)*radial*(Math.random()-0.5);
+        sh.vx += (dx/dist)*radial - (dy/dist)*tangential + (Math.random()-0.5)*power*0.035;
+        sh.vy += (dy/dist)*radial + (dx/dist)*tangential - (cause==='hammer'?1.5:0.5)*falloff;
+        sh.vrot += (Math.random()-0.5)*(cause==='hammer'?0.24:0.12)*falloff;
+      });
+
+      // Spawn lighter secondary debris particles (higher drag-to-mass ratio than broad shards)
+      const debrisCount = cause==='bullet'?42:cause==='hammer'?24:cause==='blast'?70:8;
+      for (let i = 0; i < debrisCount; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (0.35 + Math.random() * 0.95) * power * 1.25;
+        state.cgi.debris.push({
+          x: ix + (Math.random() - 0.5) * 40,
+          y: iy + (Math.random() - 0.5) * 40,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 3,
+          size: 2.5 + Math.random() * 4.5,
+          mass: 0.35 + Math.random() * 0.25,
+          life: 1.0
+        });
+      }
+
+      // Spawn buoyant fire/smoke puffs updated by Formula 1 time-based integration
+      for (let i = 0; i < 18; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 1.5 + Math.random() * 5.5;
+        state.cgi.firePuffs.push({
+          x: ix,
+          y: iy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 1.2,
+          r: 14 + Math.random() * 18,
+          life: 1.0
+        });
+      }
+      updateCgiStateBadge();
+    }
+
+    function triggerMagneticReassemble() {
+      if (state.cgi.material === 'elastic-gel') {
+        state.cgi.softNodes.forEach(n => { n.vx = 0; n.vy = 0; });
+        return;
+      }
+      state.cgi.reassembling = true;
+      state.cgi.exploded = false;
+      updateCgiStateBadge();
+    }
+
+    function clearCgiEffects() {
+      state.cgi.material = 'none';
+      state.cgi.weather = 'none';
+      state.cgi.exploded = false;
+      state.cgi.reassembling = false;
+      state.cgi.hoverActive = false;
+      state.cgi.timeScale = 1.0;
+      state.cgi.lastTs = null; state.cgi.accumulator = 0;
+      state.cgi.shockwave = { x: 0, y: 0, r: 0, alpha: 0 };
+      document.getElementById('selectCgiMaterial').value = 'none';
+      document.getElementById('selectCgiWeather').value = 'none';
+      document.getElementById('sliderCgiTime').value = '100';
+      document.getElementById('valCgiTime').textContent = '1.00x';
+      document.getElementById('btnCgiHoverToggle').textContent = 'Zero Gravity: Off';
+      buildCgiFractureShards();
+      updateCgiStateBadge();
+    }
+
+    /**
+     * Formula 2 Helper: Effective Screen-Space Quadratic Drag Acceleration (ARTISTIC mode, not SI)
+     *   continuous:  a_D = -c * |v_rel| * v_rel,  c = k_d / m          [px/frame units]
+     *   v0.4 update: v_rel_new = v_rel / (1 + c*|v_rel|*dt)           (semi-implicit; exact for dv/dt = -c|v|v
+     *                 to first order and monotone for ANY dt, so |v_rel| can never reverse or grow)
+     *   returned acceleration a = (v_rel_new - v_rel)/dt so callers keep "v += a*dt".
+     * v0.3 used the explicit form factor = -c*|v_rel|, which reverses direction when c*|v_rel|*dt > 1
+     * and diverges when > 2 (reachable at the upper end of the drag slider).
+     * Returns [ax, ay] in screen-space (px per nominal 60 Hz frame)^2.
+     */
+    function computeQuadraticDragAccel(vx, vy, windVx, windVy, kDrag, mass, dt) {
+      const vRelX = vx - windVx;
+      const vRelY = vy - windVy;
+      const speed = Math.hypot(vRelX, vRelY);
+      if (speed < 1e-5) return [0, 0];
+      const c = kDrag / Math.max(0.1, mass);
+      const h = (typeof dt === 'number' && dt > 0) ? dt : state.cgi.fixedStep * 60;
+      const factor = -c * speed / (1 + c * speed * h);
+      return [factor * vRelX, factor * vRelY];
+    }
+
+    // Formula 3 diagnostic: Gershgorin upper bound on the stiffness spectrum of the mesh (unit node mass).
+    // Explicit (semi-implicit Euler) stability needs  omega_max * h < 2.  Reported, never silently clamped.
+    function meshStabilityDiagnostics() {
+      const g = state.cgi, k = g.gelStiffness;
+      const ks = k * g.gelStructRatio, kh = k * g.gelShearRatio, kb = k * g.gelBendRatio;
+      const omega2 = 2 * (4 * ks + 4 * kh + 4 * kb) + g.gelAnchor;
+      const h = g.fixedStep * 60;                       // legacy frame units
+      const omegaH = Math.sqrt(omega2) * h;
+      const dampH = (2 * 12 * g.gelLinkDamp + g.gelDamping) * h;
+      return { omegaH, dampH, ok: omegaH < 2 && dampH < 2 };
+    }
+
+    function stepAndRenderCgiSubstep(ts) {
+      if (cgiCanvas.width !== STAGE_W) { cgiCanvas.width = STAGE_W; cgiCanvas.height = STAGE_H; }
+      if (!state.cgi.shards.length && state.cgi.material !== 'elastic-gel') buildCgiFractureShards();
+      if (state.cgi.material === 'elastic-gel' && !state.cgi.softNodes.length) buildSoftBodyGrid();
+
+      // Formula 1: fixed h=1/120 s; legacy velocity units are pixels per nominal 60Hz frame.
+      const dt_f = state.cgi.fixedStep * 60;
+
+      const ctx = cgiCanvas.getContext('2d');
+      ctx.fillStyle = '#090807';
+      ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+      const src = state.cgi.sourceCanvas;
+
+      // Ambient wind velocity in screen-space units per nominal 60 Hz frame
+      const windVx = state.cgi.wind * 14.0;
+      const windVy = 0.0;
+      const gravAccel = state.cgi.hoverActive ? 0.0 : state.cgi.gravity * 0.65;
+
+      let activeCount = 0;
+      let maxSpeed = 0;
+
+      if (state.cgi.material === 'elastic-gel') {
+        // =====================================================================
+        // FORMULA 3 — Spring-Damper Restoring Force on Elastic-Gel Mesh Nodes
+        // F_spring = -k * (x - x_0), F_damping = -c * v
+        // a = (F_spring + F_damping + F_external) / m
+        // Semi-implicit Euler: v_{t+dt} = v_t + a_t * dt_f; x_{t+dt} = x_t + v_{t+dt} * dt_f
+        // =====================================================================
+        const k = state.cgi.gelStiffness;
+        const c = state.cgi.gelDamping;
+        const nodes = state.cgi.softNodes;
+
+        const fx=new Float64Array(nodes.length), fy=new Float64Array(nodes.length);
+        for(const L of state.cgi.softLinks) {
+          const a=nodes[L.a], b=nodes[L.b], dx=b.x-a.x, dy=b.y-a.y;
+          const len=Math.max(1e-8,Math.hypot(dx,dy)), nx=dx/len, ny=dy/len;
+          const rel=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
+          const k=L.kind==='structural'?state.cgi.gelStiffness*state.cgi.gelStructRatio:
+                  L.kind==='shear'?state.cgi.gelStiffness*state.cgi.gelShearRatio:state.cgi.gelStiffness*state.cgi.gelBendRatio;
+          const f=k*(len-L.rest)+state.cgi.gelLinkDamp*rel;
+          if(!a.pinned){fx[L.a]+=f*nx;fy[L.a]+=f*ny;}
+          if(!b.pinned){fx[L.b]-=f*nx;fy[L.b]-=f*ny;}
+        }
+        for(let i=0;i<nodes.length;i++) {
+          const n=nodes[i];
+          if(n.pinned){n.x=n.homeX;n.y=n.homeY;n.vx=0;n.vy=0;continue;}
+          let ex=state.cgi.wind*0.45, ey=0;
+          if(state.cgi.forceField==='magnetic-pointer'||state.cgi.pointer.down) {
+            const dx=state.cgi.pointer.x-n.x,dy=state.cgi.pointer.y-n.y,d=Math.hypot(dx,dy);
+            if(d<240&&d>1){const pull=(1-d/240)*1.6;ex+=dx/d*pull;ey+=dy/d*pull;}
+          }
+          fx[i]+=-state.cgi.gelAnchor*(n.x-n.homeX)-c*n.vx+ex;
+          fy[i]+=-state.cgi.gelAnchor*(n.y-n.homeY)-c*n.vy+ey;
+          n.vx+=fx[i]/n.mass*dt_f; n.vy+=fy[i]/n.mass*dt_f;
+          n.x+=n.vx*dt_f; n.y+=n.vy*dt_f;
+          if(![n.x,n.y,n.vx,n.vy].every(Number.isFinite)){n.x=n.homeX;n.y=n.homeY;n.vx=n.vy=0;state.cgi.overloadCount++;}
+          const spd=Math.hypot(n.vx,n.vy);
+          if(spd>0.02||Math.hypot(n.x-n.homeX,n.y-n.homeY)>0.1)activeCount++;
+          if(spd>maxSpeed)maxSpeed=spd;
+        }
+
+        // Render deformed elastic-gel mesh quads
+        const cols = state.cgi.softCols;
+        const rows = state.cgi.softRows;
+        for (let r = 0; r < rows - 1; r++) {
+          for (let cIdx = 0; cIdx < cols - 1; cIdx++) {
+            const n00 = nodes[r * cols + cIdx];
+            const n10 = nodes[r * cols + cIdx + 1];
+            const n01 = nodes[(r + 1) * cols + cIdx];
+            const n11 = nodes[(r + 1) * cols + cIdx + 1];
+            const avgX = (n00.x + n10.x + n01.x + n11.x) * 0.25;
+            const avgY = (n00.y + n10.y + n01.y + n11.y) * 0.25;
+            const w = Math.max(1, Math.hypot(n10.x - n00.x, n10.y - n00.y));
+            const h = Math.max(1, Math.hypot(n01.x - n00.x, n01.y - n00.y));
+            ctx.drawImage(
+              src,
+              n00.homeX, n00.homeY, STAGE_W / (cols - 1), STAGE_H / (rows - 1),
+              avgX - w * 0.5, avgY - h * 0.5, w + 0.8, h + 0.8
+            );
+          }
+        }
+      } else if (!state.cgi.exploded && !state.cgi.reassembling) {
+        ctx.drawImage(src, 0, 0, STAGE_W, STAGE_H);
+      } else {
+        let maxDisp = 0;
+        state.cgi.shards.forEach(sh => {
+          if (state.cgi.reassembling) {
+            // Optional Formula 3 spring-damper reassembly toward homeX/homeY
+            const kRe = 0.14;
+            const cRe = 0.42;
+            const ax = (-kRe * (sh.x - sh.homeX) - cRe * sh.vx) / sh.mass;
+            const ay = (-kRe * (sh.y - sh.homeY) - cRe * sh.vy) / sh.mass;
+            sh.vx += ax * dt_f;
+            sh.vy += ay * dt_f;
+            sh.x += sh.vx * dt_f;
+            sh.y += sh.vy * dt_f;
+            sh.rot += (0 - sh.rot) * Math.min(1, 0.16 * dt_f);
+            maxDisp = Math.max(maxDisp, Math.hypot(sh.homeX - sh.x, sh.homeY - sh.y) + Math.abs(sh.rot) * 20);
+          } else if (state.cgi.exploded) {
+            let ax = 0;
+            let ay = gravAccel;
+
+            if (state.cgi.forceField === 'vortex') {
+              const dx = sh.x - STAGE_W * 0.5;
+              const dy = sh.y - STAGE_H * 0.5;
+              ax += (-dy * 0.0025 - dx * 0.0008);
+              ay += (dx * 0.0025 - dy * 0.0008);
+            } else if (state.cgi.forceField === 'magnetic-pointer') {
+              const dx = state.cgi.pointer.x - sh.x;
+              const dy = state.cgi.pointer.y - sh.y;
+              ax += dx * 0.004;
+              ay += dy * 0.004;
+            }
+
+            // =================================================================
+            // FORMULA 2 — Quadratic Aerodynamic Drag on Fracture Shards
+            // a_D = -(k_d / m) * ||v - v_wind|| * (v - v_wind)
+            // =================================================================
+            const [dragAx, dragAy] = computeQuadraticDragAccel(
+              sh.vx, sh.vy, windVx, windVy, state.cgi.shardDragCoeff, sh.mass, dt_f
+            );
+            ax += dragAx;
+            ay += dragAy;
+
+            // Formula 1 Semi-Implicit Euler Integration
+            sh.vx += ax * dt_f;
+            sh.vy += ay * dt_f;
+            sh.x += sh.vx * dt_f;
+            sh.y += sh.vy * dt_f;
+            sh.rot += sh.vrot * dt_f;
+
+            if (sh.y > STAGE_H - sh.h * 0.5) {
+              sh.y = STAGE_H - sh.h * 0.5;
+              sh.vy *= -0.52;
+              sh.vx *= 0.88;
+            }
+          }
+
+          const spd = Math.hypot(sh.vx, sh.vy);
+          if (spd > 0.05) activeCount++;
+          if (spd > maxSpeed) maxSpeed = spd;
+
+          ctx.save();
+          ctx.translate(sh.x, sh.y);
+          ctx.rotate(sh.rot);
+          if (sh.poly && sh.poly.length>=3) {
+            ctx.beginPath(); ctx.moveTo(sh.poly[0].x,sh.poly[0].y);
+            for(let pi=1;pi<sh.poly.length;pi++) ctx.lineTo(sh.poly[pi].x,sh.poly[pi].y);
+            ctx.closePath(); ctx.save(); ctx.clip();
+            ctx.drawImage(src,-sh.homeX,-sh.homeY,STAGE_W,STAGE_H);
+            ctx.restore();
+            if(state.cgi.exploded){ctx.beginPath();ctx.moveTo(sh.poly[0].x,sh.poly[0].y);for(let pi=1;pi<sh.poly.length;pi++)ctx.lineTo(sh.poly[pi].x,sh.poly[pi].y);ctx.closePath();ctx.strokeStyle='rgba(255,235,205,0.42)';ctx.lineWidth=1.15;ctx.stroke();}
+          } else { ctx.drawImage(src,sh.sx,sh.sy,sh.w,sh.h,-sh.w*0.5,-sh.h*0.5,sh.w+0.5,sh.h+0.5); }
+          ctx.restore();
+        });
+
+        if (state.cgi.reassembling && maxDisp < 0.6) {
+          state.cgi.reassembling = false;
+          state.cgi.shards.forEach(sh => { sh.x = sh.homeX; sh.y = sh.homeY; sh.vx = 0; sh.vy = 0; sh.rot = 0; });
+          updateCgiStateBadge();
+        }
+      }
+
+      // Secondary Debris Particles (Formula 1 + Formula 2 with higher debrisDragCoeff)
+      for (let i = state.cgi.debris.length - 1; i >= 0; i--) {
+        const db = state.cgi.debris[i];
+        const [dragAx, dragAy] = computeQuadraticDragAccel(
+          db.vx, db.vy, windVx, windVy, state.cgi.debrisDragCoeff, db.mass, dt_f
+        );
+        db.vx += dragAx * dt_f;
+        db.vy += (gravAccel + dragAy) * dt_f;
+        db.x += db.vx * dt_f;
+        db.y += db.vy * dt_f;
+        db.life -= 0.012 * dt_f;
+        if (db.life <= 0 || db.y > STAGE_H + 20) {
+          state.cgi.debris.splice(i, 1);
+        } else {
+          activeCount++;
+          ctx.fillStyle = `rgba(251, 191, 36, ${Math.max(0, db.life)})`;
+          ctx.fillRect(db.x - db.size * 0.5, db.y - db.size * 0.5, db.size, db.size);
+        }
+      }
+
+      // Fire/Smoke Puffs (Formula 1 time-based integration with upward buoyancy)
+      for (let i = state.cgi.firePuffs.length - 1; i >= 0; i--) {
+        const fp = state.cgi.firePuffs[i];
+        fp.vx += (windVx - fp.vx) * 0.03 * dt_f;
+        fp.vy += -0.06 * dt_f; // buoyant lift
+        fp.x += fp.vx * dt_f;
+        fp.y += fp.vy * dt_f;
+        fp.r += 0.35 * dt_f;
+        fp.life -= 0.022 * dt_f;
+        if (fp.life <= 0) {
+          state.cgi.firePuffs.splice(i, 1);
+        } else {
+          activeCount++;
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = `rgba(249, 115, 22, ${fp.life * 0.32})`;
+          ctx.beginPath();
+          ctx.arc(fp.x, fp.y, fp.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      if (state.cgi.shockwave.alpha > 0.01) {
+        const sw = state.cgi.shockwave;
+        ctx.save();
+        ctx.strokeStyle = `rgba(253, 224, 71, ${sw.alpha})`;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        sw.r += 26 * dt_f;
+        sw.alpha *= Math.pow(0.92, dt_f);
+      }
+
+      // Telemetry is written once per rendered frame by mainLoop (v0.3 overwrote these readouts).
+      state.cgi.lastActive = activeCount;
+      state.cgi.lastMaxSpeed = maxSpeed;
+    }
+
+    // Event Listeners
+    cgiCanvas.addEventListener('pointerdown', e => {
+      const r = cgiCanvas.getBoundingClientRect();
+      const sx = ((e.clientX - r.left) / r.width) * STAGE_W;
+      const sy = ((e.clientY - r.top) / r.height) * STAGE_H;
+      state.cgi.pointer = { x: sx, y: sy, down: true };
+      if (state.cgi.forceField !== 'magnetic-pointer') {
+        detonateCgiAt(sx, sy);
+      }
+    });
+    cgiCanvas.addEventListener('pointermove', e => {
+      const r = cgiCanvas.getBoundingClientRect();
+      state.cgi.pointer.x = ((e.clientX - r.left) / r.width) * STAGE_W;
+      state.cgi.pointer.y = ((e.clientY - r.top) / r.height) * STAGE_H;
+    });
+    window.addEventListener('pointerup', () => { state.cgi.pointer.down = false; });
+
+    document.getElementById('btnCgiDetonate').addEventListener('click', () => detonateCgiAt(STAGE_W / 2, STAGE_H / 2));
+    document.getElementById('btnCgiBulletTime').addEventListener('click', () => {
+      state.cgi.timeScale = state.cgi.timeScale < 0.2 ? 1.0 : 0.08;
+      document.getElementById('sliderCgiTime').value = Math.round(state.cgi.timeScale * 100);
+      document.getElementById('valCgiTime').textContent = `${state.cgi.timeScale.toFixed(2)}x`;
+    });
+    document.getElementById('btnCgiReassemble').addEventListener('click', triggerMagneticReassemble);
+    document.getElementById('btnCgiClearEffect').addEventListener('click', () => {
+      clearCgiEffects();
+      showToast('CGI & atmospheric effects cleared');
+    });
+    document.getElementById('selectFractureCause').addEventListener('change', e => { state.cgi.fractureCause = e.target.value; });
+    document.getElementById('selectCgiMaterial').addEventListener('change', e => {
+      state.cgi.material = e.target.value;
+      buildCgiFractureShards();
+      if (state.cgi.material !== 'none' && state.cgi.material !== 'elastic-gel') {
+        detonateCgiAt(STAGE_W / 2, STAGE_H / 2);
+      } else if (state.cgi.material === 'elastic-gel') {
+        applyGelImpulseAt(STAGE_W / 2, STAGE_H / 2);
+      }
+    });
+    document.getElementById('selectCgiForce').addEventListener('change', e => { state.cgi.forceField = e.target.value; });
+    document.getElementById('selectCgiWeather').addEventListener('change', e => { state.cgi.weather = e.target.value; updateCgiStateBadge(); });
+    document.getElementById('btnCgiHoverToggle').addEventListener('click', e => {
+      state.cgi.hoverActive = !state.cgi.hoverActive;
+      e.target.textContent = `Zero Gravity: ${state.cgi.hoverActive ? 'On' : 'Off'}`;
+    });
+
+    // Formula 2 & 3 Sliders
+    document.getElementById('sliderCgiDrag').addEventListener('input', e => {
+      state.cgi.shardDragCoeff = Number(e.target.value) / 10000;
+      state.cgi.debrisDragCoeff = state.cgi.shardDragCoeff * 2.5;
+      document.getElementById('valCgiDrag').textContent = state.cgi.shardDragCoeff.toFixed(4);
+    });
+    document.getElementById('sliderCgiStiffness').addEventListener('input', e => {
+      state.cgi.gelStiffness = Number(e.target.value) / 100;
+      document.getElementById('valCgiStiffness').textContent = state.cgi.gelStiffness.toFixed(2);
+    });
+    document.getElementById('sliderCgiGelDamping').addEventListener('input', e => {
+      state.cgi.gelDamping = Number(e.target.value) / 100;
+      document.getElementById('valCgiGelDamping').textContent = state.cgi.gelDamping.toFixed(2);
+    });
+
+    // v0.4: exposed Formula 3 mesh parameters (all ARTISTIC TUNING)
+    [['sliderGelStruct','valGelStruct','gelStructRatio',100],['sliderGelShear','valGelShear','gelShearRatio',100],
+     ['sliderGelBend','valGelBend','gelBendRatio',1000],['sliderGelAnchor','valGelAnchor','gelAnchor',1000],
+     ['sliderGelLinkDamp','valGelLinkDamp','gelLinkDamp',1000]].forEach(([sid,vid,key,div]) => {
+      document.getElementById(sid).addEventListener('input', e => {
+        state.cgi[key] = Number(e.target.value) / div;
+        document.getElementById(vid).textContent = state.cgi[key].toFixed(3);
+      });
+    });
+
+    document.getElementById('sliderCgiTime').addEventListener('input', e => { state.cgi.timeScale = Number(e.target.value) / 100; document.getElementById('valCgiTime').textContent = `${state.cgi.timeScale.toFixed(2)}x`; });
+    document.getElementById('sliderCgiBlast').addEventListener('input', e => { state.cgi.blastForce = Number(e.target.value) / 100; document.getElementById('valCgiBlast').textContent = `${e.target.value}%`; });
+    document.getElementById('sliderCgiGravity').addEventListener('input', e => { state.cgi.gravity = Number(e.target.value) / 100; document.getElementById('valCgiGravity').textContent = state.cgi.gravity.toFixed(2); });
+    document.getElementById('sliderCgiWind').addEventListener('input', e => { state.cgi.wind = Number(e.target.value) / 100; document.getElementById('valCgiWind').textContent = state.cgi.wind.toFixed(2); });
+
+    document.getElementById('btnSampleScene').addEventListener('click', () => {
+      state.sourceImage = generateThinkMechanicsSample();
+      buildCgiFractureShards();
+    });
+    document.getElementById('btnValleySample').addEventListener('click', () => {
+      state.sourceImage = generateVolumetricValleySample();
+      buildCgiFractureShards();
+    });
+    document.getElementById('globalUploadInput').addEventListener('change', e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => { state.sourceImage = img; buildCgiFractureShards(); };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function mainLoop(ts) {
+      const now=typeof ts==='number'?ts:performance.now();
+      if(state.cgi.lastTs===null) state.cgi.lastTs=now;
+      const raw=Math.max(0,(now-state.cgi.lastTs)/1000);
+      state.cgi.lastTs=now;
+      // Longest real interval the substep budget can absorb at this time scale; anything beyond is DROPPED and counted.
+      const capRaw=state.cgi.maxSubsteps*state.cgi.fixedStep/Math.max(state.cgi.timeScale,1e-6);
+      const accepted=Math.min(raw,0.25,capRaw);
+      if(raw>accepted){state.cgi.overloadCount++;state.cgi.droppedRealSeconds+=raw-accepted;}
+      state.cgi.accumulator+=accepted*state.cgi.timeScale;
+      let steps=0;
+      while(state.cgi.accumulator+1e-12>=state.cgi.fixedStep && steps<state.cgi.maxSubsteps) {
+        stepAndRenderCgiSubstep(now);
+        state.cgi.accumulator-=state.cgi.fixedStep;
+        steps++;
+      }
+      if(state.cgi.accumulator>=state.cgi.fixedStep) {
+        state.cgi.accumulator%=state.cgi.fixedStep;
+        state.cgi.overloadCount++;
+      }
+      state.cgi.substepsLastFrame=steps;
+      state.cgi.frameCounter++;
+      if(state.cgi.frameCounterTs===null) state.cgi.frameCounterTs=now;
+      if(now-state.cgi.frameCounterTs>=500) {
+        state.cgi.renderFps=state.cgi.frameCounter*1000/(now-state.cgi.frameCounterTs);
+        state.cgi.frameCounter=0;state.cgi.frameCounterTs=now;
+      }
+      const hud=document.getElementById('cgiTelemetryOverlay');
+      if(hud){
+        const md=meshStabilityDiagnostics();
+        hud.textContent=`FPS ${state.cgi.renderFps.toFixed(0)} | h ${state.cgi.fixedStep.toFixed(5)}s | Steps ${steps} | Scale ${state.cgi.timeScale.toFixed(2)}x | Backlog ${state.cgi.accumulator.toFixed(4)}s | Overload ${state.cgi.overloadCount} (dropped ${state.cgi.droppedRealSeconds.toFixed(2)}s) | Active ${state.cgi.lastActive} | MaxSpd ${state.cgi.lastMaxSpeed.toFixed(1)} | Mesh wh<=${md.omegaH.toFixed(2)} ch=${md.dampH.toFixed(2)} ${md.ok?'(stable <2)':'(UNSTABLE >=2)'}`;
+      }
+      requestAnimationFrame(mainLoop);
+    }
+
+    state.sourceImage = generateThinkMechanicsSample();
+    buildCgiFractureShards();
+    requestAnimationFrame(mainLoop);
+  </script>
+</body>
+</html>
