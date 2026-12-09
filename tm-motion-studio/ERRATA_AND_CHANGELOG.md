@@ -55,3 +55,15 @@ Open items are listed in the workbook’s `Errata` sheet (E-05, E-15, E-16, E-18
 **Not covered:** pointer drag, follow-cursor force, vortex pull, grab-and-pin and live video are not replayable (flagged in the recording). Visual randomness is not seeded. Hashes are per browser engine. Only the Events tab was inspected visually. Not yet done: offline build, SI drag mode, material wiring beyond soft presets, event graph that drives the sim.
 
 Register: `Motion_Studio_Formula_Register_v1.2.xlsx` records V9 (E-29 to E-31). v1.0 and v1.1 are kept.
+
+## V10 (`think_mechanics_motion_visual_fx_studio_v10.html`)
+All new links and the photoreal switch are **off by default**; with them off V10 matches V9 (fracture and soft body identical; weather within 1.4×10⁻¹¹ px).
+
+- **Environment** (TM Core → Environment): one shared sun (artistic, or real-world from place, date and time), camera, air (temperature, humidity, visibility), wind (Beaufort). Readouts: sun elevation and azimuth, air mass, sun colour, dew point, extinction, wind speed, dust lift threshold. Links per lab: Atmosphere key light, Sun Rays source, 3D Relight key, Virtual Stage sun, wind slider, 2.5D haze and Virtual Stage fog. Nine coherent presets. Coherence warnings in the Trust tab.
+- **Routes** (TM Core → Routes): sketch roughly, get a clean editable curve (drag, add, double-click to delete), constant speed, loop, closed, ease, one-second ticks. Targets: Atmosphere key emitter, Atmosphere wind channel, Sun Rays light, Relight orbs A and B, Particles cursor force, Soft-body tool (replayable), Energy line (commit as a tidy drawn line). Tabs without a sensible target say why.
+- **Photoreal weather** switch: streaks from the shutter angle, depth of field, hidden behind the subject using the depth map, distance fade, brighter when backlit, real rain fall speed (with a Units scale).
+- **Dust and sand** weather, lifted only above the Bagnold threshold.
+- **Fix:** Atmosphere weather was per-frame (faster at higher refresh rates); it now runs on real time and follows the time-scale slider.
+- **Licences:** `THIRD_PARTY_LICENSES.md` added. No new dependencies; all graphics are ours.
+- **Register:** `Motion_Studio_Formula_Register_v1.3.xlsx` (123 formulas; E-32 and E-33).
+- **Limits:** weather is still drawn with Canvas 2D, so it is more convincing but not photoreal; the GPU renderer is V11. Airlight over the whole plate is not applied yet. Visuals were checked in screenshots of the route overlay and one rain frame only.
