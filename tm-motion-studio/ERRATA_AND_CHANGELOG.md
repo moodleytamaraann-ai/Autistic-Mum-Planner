@@ -67,3 +67,13 @@ All new links and the photoreal switch are **off by default**; with them off V10
 - **Licences:** `THIRD_PARTY_LICENSES.md` added. No new dependencies; all graphics are ours.
 - **Register:** `Motion_Studio_Formula_Register_v1.3.xlsx` (123 formulas; E-32 and E-33).
 - **Limits:** weather is still drawn with Canvas 2D, so it is more convincing but not photoreal; the GPU renderer is V11. Airlight over the whole plate is not applied yet. Visuals were checked in screenshots of the route overlay and one rain frame only.
+
+## V10.1 (`think_mechanics_motion_visual_fx_studio_v10_1.html`) — fixes from first use
+- **Routes and Environment were hidden:** the TM Core tab bar was narrower than its seven tabs, so those two sat off the right edge on every screen size. The tabs now wrap onto two rows, and the button reads "TM Core ▸ Routes · Environment".
+- **The four "Turbulence & Eddies" options looked the same:** measured snow motion was nearly identical for all four, and the thermal updraft did not lift snow. They are now four physically distinct flows:
+  - *Steady Laminar Breeze* — uniform wind.
+  - *Surging Storm Gusts* — gust fronts that travel with the wind (peaks up to about 1.8× the mean).
+  - *Karman Vortex Eddies* — alternating vortices shed behind the subject (depth map) or a default obstacle; shedding frequency f = St·U/D with St = 0.21, vortex spacing from the convection speed 0.85U, row spacing 0.281× spacing (von Kármán), Lamb–Oseen vortex cores.
+  - *Thermal Convection Updraft* — three rising columns with inflow at the base and outflow aloft; lifts snow, dust and embers with or without wind.
+  - A hint under the selector says what each does, and warns when Gusts or Vortex need wind but the wind slider is at zero.
+- Tested: tab bar shows all seven tabs; snow inside thermal columns now rises on average; regression sweep 0 errors.
