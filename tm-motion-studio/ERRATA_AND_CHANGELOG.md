@@ -1,4 +1,4 @@
-# Motion Studio — corrections of 2026-12-09
+# Motion Studio — corrections of 2026-12-09 (updated with V8)
 
 Files (all new; nothing in Drive or v7 was modified or overwritten):
 
@@ -27,3 +27,13 @@ Refresh-rate independence (30/60/90/120/144 Hz + jitter: 0 difference, by constr
 Real-device browsers and frame pacing, visual appearance, v7, glass fracture lab v0.2, v0.2 HTML, Supabase, zip packs, Batch 17–19 full reports, any primary source. No formula is source-verified or experimentally validated.
 
 Open items are listed in the workbook’s `Errata` sheet (E-05, E-15, E-16, E-18, E-20, E-21, E-22, E-24, E-25).
+
+## V8 (`think_mechanics_motion_visual_fx_studio_v8.html`) — v7 plus corrections
+- **Correction to my earlier statement:** v7 already had a connected structural/shear/bend mesh (I had read only its restore-force line). V8 therefore exposes and stabilises that mesh instead of porting the experiment mesh. Registered as E-26 in `Motion_Studio_Formula_Register_v1.1.xlsx`.
+- **Formula 2:** monotone drag update (`computeQuadraticDragAccel(…, dt)`); v7's explicit form reversed and then diverged at high k/m·|v|.
+- **Formula 1:** real-time cap = substep budget / time scale; dropped time counted and shown in the HUD; time scale reaches 0 (pause).
+- **Formula 3:** structural/shear/bend ratios, link damping and anchor are sliders; `meshStabilityDiagnostics` reports ω·h and the mesh sub-cycles so each sub-step stays ≤ 1 (count shown in `#meshDiag` and the HUD).
+- **Soft Body tab:** no longer throws a `drawImage` error every frame when opened before the Fracture tab (v7 defect).
+- **Unchanged:** every other v7 module, material, tool and renderer; no SI aerodynamic mode; no experimental validation.
+- **Verified:** at default settings V8 reproduces v7 mesh motion exactly (0 px difference over 1,200 substeps); drag, clock and stress cases as listed in the workbook’s `Verification_Log`; 720-button click-through shows 0 page errors in v7 and V8. Not visually reviewed.
+- v1.0 of the register is kept unchanged; v1.1 supersedes it.
