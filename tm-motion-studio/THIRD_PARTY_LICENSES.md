@@ -2,18 +2,19 @@
 
 Rule: only open, free, commercially usable sources. Anything not yet confirmed from its own licence file is marked **to confirm**. Re-check everything in the pre-release audit.
 
-Last updated: 2026-12-09 (V10).
+Last updated: 2026-12-09 (V11).
 
 ## In use now (V10)
 
 | Item | How it is used | Licence | Commercial use | Status |
 |---|---|---|---|---|
-| Tailwind CSS (Play CDN, `cdn.tailwindcss.com`) | Styling, loaded at runtime | MIT | Yes | Licence **to confirm** from the repository LICENSE file. Tailwind's own docs say the Play CDN is for development only and not for production, so the offline build should compile the CSS instead. |
+| Tailwind CSS (Play CDN, `cdn.tailwindcss.com`) | Styling, loaded at runtime | MIT | Yes | MIT confirmed from the npm package metadata of tailwindcss 3.4.19 (used locally to compile the CSS for testing). Tailwind's docs say the Play CDN is for development only; the offline build will ship compiled CSS instead. |
 | Inter (Google Fonts) | UI font, loaded at runtime | SIL Open Font License 1.1 | Yes | Confirmed from the project page. "Inter" is a trademark of Rasmus Andersson (name only). |
 | JetBrains Mono (Google Fonts) | Monospace font, loaded at runtime | SIL OFL 1.1 | Yes | Confirmed from its licence text. |
 | Cinzel (Google Fonts) | Display font, loaded at runtime | SIL OFL 1.1 | Yes | Third-party listing (Fontsource); **to confirm** on Google Fonts. |
 | Formulas and methods (NOAA solar position, Kasten–Young, Koschmieder, Magnus, Beaufort, Bagnold, Atlas et al., Henyey–Greenstein, Ramer–Douglas–Peucker, Catmull–Rom) | Implemented from the published equations | Not copyrightable as maths; papers are cited in the formula register | Yes | Our own code. |
-| All graphics (rain, snow, hail, embers, dust, mist, routes) | Drawn procedurally by our own code | Ours | Yes | No third-party art is shipped. |
+| All graphics (rain, snow, hail, embers, dust, mist, routes, wet ground, snow and dust build-up, grain) | Drawn procedurally by our own code | Ours | Yes | No third-party art is shipped. |
+| Plate-reading methods (Pentland 1982, grey-world + McCamy 1992, MAD noise estimate, He et al. 2009 dark channel) | Implemented from the published methods | Methods, not code; papers cited in the formula register | Yes | Our own code. Check for any method patents in the pre-release audit (none known to me). |
 
 ## Removed
 

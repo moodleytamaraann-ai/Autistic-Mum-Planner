@@ -77,3 +77,13 @@ All new links and the photoreal switch are **off by default**; with them off V10
   - *Thermal Convection Updraft* — three rising columns with inflow at the base and outflow aloft; lifts snow, dust and embers with or without wind.
   - A hint under the selector says what each does, and warns when Gusts or Vortex need wind but the wind slider is at zero.
 - Tested: tab bar shows all seven tabs; snow inside thermal columns now rises on average; regression sweep 0 errors.
+
+## V11 (`think_mechanics_motion_visual_fx_studio_v11.html`)
+With every new switch off, V11 matches V10.1 exactly (state and Atmosphere pixels identical).
+- **Match plate** (header button) and **TM Core → Plate**: reads the uploaded image or video frame with classical maths (no AI) — light direction (Pentland 1982), light colour and colour temperature (grey-world + McCamy 1992), grain (MAD estimator), haze (dark channel prior, He et al. 2009), horizon, levels — each with confidence and method. Matching places the shared sun towards the light, colours the lights from the plate, adds the plate's grain and contrast to the weather, sets horizon and visibility (never below 2 km), and turns photoreal weather on.
+- **Weather affects the plate** (Environment): wet ground darkens with a light reflection streak and dries over time; snow and dust build up on the ground and the top edges of the subject, snow melts above 0 °C, rain washes build-up away. Presets switch this on.
+- **One sun for every lab** (Environment): one switch links Atmosphere, Sun Rays, Relight, Virtual Stage and the key azimuth slider. Lights can take their colour from the sun (physics) or the plate.
+- **UX:** plain headings with the technical name underneath; explanations under controls that can do nothing silently; TM Core button and Match plate in the header (no longer covering controls); header wraps on phones (no sideways scroll at 390 px); developer readouts hidden by default.
+- **Tested:** estimators on synthetic images with known answers (light within 1–5°, CCT ordering correct, grain within 2%, horizon within 1.3%); plate effects; one sun; Match plate end to end; layout at 390/768/1440 px; full click-through with 0 errors.
+- **Limits:** real photos are harder than the synthetic tests; light height is not measurable from one image; grey-world fails on single-colour scenes; the dark channel misreads grey and white surfaces; build-up masks come from the depth map and horizon, not true geometry.
+- Register `v1.4` (137 formulas; E-34 to E-38). Licence register updated (Tailwind MIT confirmed).
