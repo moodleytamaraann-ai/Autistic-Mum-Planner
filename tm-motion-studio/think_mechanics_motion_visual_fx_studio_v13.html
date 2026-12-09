@@ -1550,6 +1550,9 @@
     <div class="lg:col-span-8 flex flex-col gap-4">
       <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 shadow-xl">
         <div class="text-sm font-semibold text-sky-300 pb-2 border-b border-studio-border">Behaviour script (AetherForge) · SAMPLE data</div>
+        <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-zinc-950 border border-studio-border mt-3">
+          <canvas id="behaviourFire" width="1280" height="720" class="absolute inset-0 w-full h-full"></canvas>
+        </div>
         <div id="behaviourScript" class="text-xs text-zinc-300 mt-3 space-y-3"></div>
       </div>
     </div>
@@ -11969,7 +11972,7 @@
       panel.innerHTML = '<div style="font-weight:700;color:#38bdf8;margin-bottom:6px">Behaviour: Fire (SAMPLE data)</div>' +
         '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="afFireOn"> Run fire script</label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afWind" checked> Studio wind drives the fire</label>' +
-        '<label style="display:block;margin-top:6px">Flame size <span id="afFireSizeO">100%</span><input type="range" id="afFireSize" min="50" max="250" value="100" style="width:100%"></label>' +
+        '<label style="display:block;margin-top:6px">Flame size <span id="afFireSizeO">200%</span><input type="range" id="afFireSize" min="50" max="250" value="200" style="width:100%"></label>' +
         '<label style="display:block;margin-top:6px">Source position (across) <span id="afSrcXO">250</span><input type="range" id="afSrcX" min="0" max="1000" value="250" style="width:100%"></label>' +
         '<label style="display:block;margin-top:6px">Source height above ground <span id="afSrcHO">8</span> units<input type="range" id="afSrcH" min="0" max="200" value="8" style="width:100%"></label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="afLight"> Fire lights the stage</label>' +
@@ -11993,6 +11996,11 @@
           windAt: function () { return [windU(), 0]; }, publicState: function () { return {}; } });
         fire = world.get('element.fire');
         acc = 0; lastTs = null; rows = [];
+      }
+      // the fire draws on the stage the viewer can see: the Behaviour tab's own canvas, or the Parallax stage
+      function fireCanvas() {
+        var bw = document.getElementById('behaviourWorkspace');
+        return (bw && !bw.classList.contains('hidden')) ? document.getElementById('behaviourFire') : document.getElementById('canvasNear');
       }
       function sync() {
         if (!fire) return;
@@ -12036,8 +12044,10 @@
         for (var i = 0; i < fire.p.length; i++) {
           var q = fire.p[i], t = Math.max(0, Math.min(1, q.th)), x = ox + q.x * k, y = oy + q.y * k;
           var r = (q.kind === 'flame' ? q.size * 1.5 : q.size * 0.9) * k;
-          var a = (q.kind === 'flame' ? 0.04 + 0.1 * t : 0.14 * t) * Math.max(0, 1 - q.age / q.life);
-          ctx.fillStyle = 'rgba(255,' + Math.round(70 + 60 * t) + ',' + Math.round(20 + 30 * t) + ',' + a.toFixed(3) + ')';
+          // brighter than the first version: a deep red edge, a yellow-orange core. Colours are ARTISTIC.
+          var fade = Math.max(0, 1 - q.age / q.life);
+          var a = (q.kind === 'flame' ? 0.12 + 0.42 * t : 0.3 * t) * fade;
+          ctx.fillStyle = 'rgba(255,' + Math.round(90 + 150 * t) + ',' + Math.round(20 + 60 * t) + ',' + a.toFixed(3) + ')';
           ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
         }
         ctx.restore();
@@ -12074,7 +12084,9 @@
         try {
           sync();
           stepTo(ts);
-          draw(document.getElementById('canvasNear'));
+          var cv = fireCanvas();
+          if (cv.id === 'behaviourFire') cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+          draw(cv);
           if (++frames % 15 === 0 && Date.now() >= msgUntil) $a('afFireStatus').textContent =
             'parcels ' + fire.p.length + ' · fuel ' + fire.fuel.toFixed(2) + ' · wind ' + windU().toFixed(0) + ' px/s · flicker ' + fire.base.flickerHz + ' Hz (sample)';
         } catch (err) { $a('afFireStatus').textContent = 'error: ' + err.message; }
@@ -12092,7 +12104,7 @@
             flameHeight: fl.length ? +(fl.reduce(function (a, q) { return a + (fire.src.y - q.y); }, 0) / fl.length).toFixed(2) : 0 };
         },
         windU: windU,
-        draw: function () { draw(document.getElementById('canvasNear')); }
+        draw: function () { draw(fireCanvas()); }
       };
 
       // ---- the script, shown in the Behaviour tab (read from the bundled library; nothing here edits it) ----
