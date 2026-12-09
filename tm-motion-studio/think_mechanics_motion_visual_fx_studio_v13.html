@@ -11962,6 +11962,8 @@
         '<label style="display:block;margin-top:6px">Flame size <span id="afFireSizeO">100%</span><input type="range" id="afFireSize" min="50" max="250" value="100" style="width:100%"></label>' +
         '<label style="display:block;margin-top:6px">Source position (across) <span id="afSrcXO">250</span><input type="range" id="afSrcX" min="0" max="1000" value="250" style="width:100%"></label>' +
         '<label style="display:block;margin-top:6px">Source height above ground <span id="afSrcHO">8</span> units<input type="range" id="afSrcH" min="0" max="200" value="8" style="width:100%"></label>' +
+        '<label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="afLight"> Fire lights the stage</label>' +
+        '<label style="display:block;margin-top:4px">Light strength <span id="afLightO">100%</span><input type="range" id="afLightS" min="0" max="200" value="100" style="width:100%"></label>' +
         '<button id="afExport" style="margin-top:8px;width:100%">Export fire log (CSV)</button>' +
         '<div id="afFireStatus" style="margin-top:6px;color:#91a8b3">off</div>';
       document.body.appendChild(panel);
@@ -12007,6 +12009,19 @@
       function draw(cv) {
         var ctx = cv.getContext('2d');
         var k = Math.min(cv.width / RT_W, cv.height / RT_H), ox = (cv.width - RT_W * k) / 2, oy = cv.height - RT_H * k;
+        if ($a('afLight').checked && fire.heatNow > 0) {
+          // light = the runtime's own heat output (fire.heatNow, 0..1) turned into a warm glow at the source.
+          // Radius and colour are ARTISTIC; the glow follows the heat, so it dims as the fuel burns out.
+          var h = Math.max(0, Math.min(1, fire.heatNow)) * (+$a('afLightS').value) / 100;
+          var sx = ox + fire.src.x * k, sy = oy + fire.src.y * k, R = (90 + 240 * h) * k;
+          ctx.save(); ctx.globalCompositeOperation = 'screen';
+          var g = ctx.createRadialGradient(sx, sy, 0, sx, sy, R);
+          g.addColorStop(0, 'rgba(255,170,80,' + (0.5 * h).toFixed(3) + ')');
+          g.addColorStop(0.45, 'rgba(255,120,40,' + (0.18 * h).toFixed(3) + ')');
+          g.addColorStop(1, 'rgba(255,90,20,0)');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, R, 0, 6.2832); ctx.fill();
+          ctx.restore();
+        }
         ctx.save(); ctx.globalCompositeOperation = 'source-over';   // was 'lighter': additive blend saturated to white
         for (var i = 0; i < fire.p.length; i++) {
           var q = fire.p[i], t = Math.max(0, Math.min(1, q.th)), x = ox + q.x * k, y = oy + q.y * k;
@@ -12025,6 +12040,7 @@
       $a('afFireSize').addEventListener('input', function (e) { $a('afFireSizeO').textContent = e.target.value + '%'; });
       $a('afSrcX').addEventListener('input', function (e) { $a('afSrcXO').textContent = e.target.value; });
       $a('afSrcH').addEventListener('input', function (e) { $a('afSrcHO').textContent = e.target.value; });
+      $a('afLightS').addEventListener('input', function (e) { $a('afLightO').textContent = e.target.value + '%'; });
       $a('afExport').addEventListener('click', function () {
         if (!world) { $a('afFireStatus').textContent = 'turn the fire on first'; return; }
         if (!recording) { rows = []; recording = true; $a('afExport').textContent = 'Stop and download CSV'; return; }
@@ -12054,11 +12070,12 @@
         state: function () {
           var fl = fire.p.filter(function (q) { return q.kind === 'flame'; });
           return { t: +world.t.toFixed(4), steps: world.steps, fuel: +fire.fuel.toFixed(6), parcels: fire.p.length, sumX: +fire.p.reduce(function (a, q) { return a + q.x; }, 0).toFixed(3),
-            srcX: fire.src.x, srcY: fire.src.y, flames: fl.length,
+            srcX: fire.src.x, srcY: fire.src.y, flames: fl.length, heat: +fire.heatNow.toFixed(4),
             flameLeanX: fl.length ? +(fl.reduce(function (a, q) { return a + (q.x - fire.src.x); }, 0) / fl.length).toFixed(2) : 0,
             flameHeight: fl.length ? +(fl.reduce(function (a, q) { return a + (fire.src.y - q.y); }, 0) / fl.length).toFixed(2) : 0 };
         },
-        windU: windU
+        windU: windU,
+        draw: function () { draw(document.getElementById('canvasNear')); }
       };
     })();
 
