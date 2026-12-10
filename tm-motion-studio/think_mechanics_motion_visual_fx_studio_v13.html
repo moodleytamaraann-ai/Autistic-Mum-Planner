@@ -11972,6 +11972,7 @@
       panel.innerHTML = '<div style="font-weight:700;color:#38bdf8;margin-bottom:6px">Behaviour: Fire (SAMPLE data)</div>' +
         '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="afFireOn"> Run fire script</label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afWind" checked> Studio wind drives the fire</label>' +
+        '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afLoop"> Loop: restart after burn-out (for testing)</label>' +
         '<label style="display:block;margin-top:6px">Flame size <span id="afFireSizeO">200%</span><input type="range" id="afFireSize" min="50" max="250" value="200" style="width:100%"></label>' +
         '<label style="display:block;margin-top:6px">Source position (across) <span id="afSrcXO">250</span><input type="range" id="afSrcX" min="0" max="1000" value="250" style="width:100%"></label>' +
         '<label style="display:block;margin-top:6px">Source height above ground <span id="afSrcHO">8</span> units<input type="range" id="afSrcH" min="0" max="200" value="8" style="width:100%"></label>' +
@@ -11980,7 +11981,7 @@
         '<button id="afExport" style="margin-top:8px;width:100%">Export fire log (CSV)</button>' +
         '<div id="afFireStatus" style="margin-top:6px;color:#91a8b3">off</div>';
       var $a = function (id) { return document.getElementById(id); };
-      var world = null, fire = null, on = false, acc = 0, lastTs = null, frames = 0, rows = [], recording = false, msgUntil = 0;
+      var world = null, fire = null, on = false, acc = 0, lastTs = null, frames = 0, rows = [], recording = false, msgUntil = 0, outSince = 0, cycles = 0;
       function say(t) { $a('afFireStatus').textContent = t; msgUntil = Date.now() + 5000; }   // a message stays 5 s, then the live status returns
 
       function windU() {
@@ -12054,7 +12055,7 @@
       }
 
       $a('afFireOn').addEventListener('change', function (e) {
-        on = e.target.checked; if (on && !world) build(); acc = 0; lastTs = null;
+        on = e.target.checked; if (on && !world) build(); acc = 0; lastTs = null; cycles = 0; outSince = 0;
         $a('afFireStatus').textContent = on ? 'running' : 'off';
       });
       $a('afFireSize').addEventListener('input', function (e) { $a('afFireSizeO').textContent = e.target.value + '%'; });
@@ -12084,17 +12085,23 @@
         try {
           sync();
           stepTo(ts);
+          // loop: when the fuel has been out for 2 s, start a fresh fire with the same settings (sliders are read again)
+          if ($a('afLoop').checked && fire.fuel <= 0.02) {
+            if (!outSince) outSince = ts;
+            if (ts - outSince > 2000) { build(); outSince = 0; cycles++; }
+          } else outSince = 0;
           var cv = fireCanvas();
           if (cv.id === 'behaviourFire') cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
           draw(cv);
           if (++frames % 15 === 0 && Date.now() >= msgUntil) $a('afFireStatus').textContent =
-            'parcels ' + fire.p.length + ' · fuel ' + fire.fuel.toFixed(2) + ' · wind ' + windU().toFixed(0) + ' px/s · flicker ' + fire.base.flickerHz + ' Hz (sample)';
+            (cycles ? 'cycle ' + (cycles + 1) + ' · ' : '') + 'parcels ' + fire.p.length + ' · fuel ' + fire.fuel.toFixed(2) + ' · wind ' + windU().toFixed(0) + ' px/s · flicker ' + fire.base.flickerHz + ' Hz (sample)';
         } catch (err) { $a('afFireStatus').textContent = 'error: ' + err.message; }
       };
 
       // test hooks (used by the browser test only)
       window.__afHost = {
-        reset: function () { build(); on = true; },
+        reset: function () { build(); on = true; cycles = 0; outSince = 0; },
+        cycles: function () { return cycles; },
         stepTo: function (ts) { sync(); return stepTo(ts); },
         state: function () {
           var fl = fire.p.filter(function (q) { return q.kind === 'flame'; });
