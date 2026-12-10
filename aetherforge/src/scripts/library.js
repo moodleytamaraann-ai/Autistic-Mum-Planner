@@ -3,13 +3,13 @@ export const SHOWCASE = ["force.gusty-wind","element.smoke","creature.moth","obj
 export const LIBRARY = [
  {
   "schema": "aetherforge.script",
-  "version": "1.0",
+  "version": "1.1",
   "id": "creature.gecko",
   "name": "Gecko",
   "revision": 1,
   "status": "draft",
   "type": "creature",
-  "description": "A ground explorer that basks on warm stone, seeks shade in bright light, shelters from wind and threat, explores when calm and retreats from blasts.",
+  "description": "A ground explorer that basks on warm stone, seeks shade in bright light, shelters from wind and threat, explores when calm and retreats from blasts. States (standard 1.1): calm, alert after a disturbance, scorched after strong heat; an alert gecko retreats more readily, a scorched gecko hides and does not bask. State rules and weights are ASSUMED.",
   "author": "AetherForge",
   "created": "2026-12-09",
   "setup": {
@@ -45,7 +45,8 @@ export const LIBRARY = [
    "near:shelter",
    "near:warm",
    "energy",
-   "threat"
+   "threat",
+   "heat"
   ],
   "writes": [],
   "tendencies": {
@@ -101,6 +102,10 @@ export const LIBRARY = [
      {
       "input": "threat",
       "weight": -0.28
+     },
+     {
+      "input": "state:scorched",
+      "weight": -0.3
      }
     ],
     "move": {
@@ -151,6 +156,10 @@ export const LIBRARY = [
        "cover"
       ],
       "weight": -0.08
+     },
+     {
+      "input": "state:scorched",
+      "weight": 0.5
      }
     ],
     "move": {
@@ -221,6 +230,10 @@ export const LIBRARY = [
      {
       "input": "risk",
       "weight": 0.92
+     },
+     {
+      "input": "state:alert",
+      "weight": 0.25
      }
     ],
     "move": {
@@ -267,12 +280,121 @@ export const LIBRARY = [
      "op": "<",
      "value": 90
     }
+   },
+   {
+    "name": "a blast beside it makes it alert",
+    "seconds": 8,
+    "events": [
+     {
+      "type": "blast",
+      "at": 5,
+      "where": "individual"
+     }
+    ],
+    "measure": "everInState:alert",
+    "expect": {
+     "op": ">=",
+     "value": 1
+    }
+   },
+   {
+    "name": "it calms down again once the blast has passed",
+    "seconds": 30,
+    "events": [
+     {
+      "type": "blast",
+      "at": 2,
+      "where": "individual"
+     }
+    ],
+    "measure": "inState:alert",
+    "expect": {
+     "op": "==",
+     "value": 0
+    }
    }
   ],
   "look": {
    "draw": "gecko",
    "colour": "#a8c879"
-  }
+  },
+  "states": {
+   "calm": {},
+   "alert": {},
+   "scorched": {}
+  },
+  "initialState": "calm",
+  "transitions": [
+   {
+    "from": "calm",
+    "to": "alert",
+    "when": {
+     "sense": "disturbance",
+     "above": 0.3
+    },
+    "label": "assumed",
+    "note": "a blast or impact nearby"
+   },
+   {
+    "from": "alert",
+    "to": "calm",
+    "when": {
+     "all": [
+      {
+       "elapsedInState": {
+        "atLeast": 8
+       }
+      },
+      {
+       "sense": "disturbance",
+       "below": 0.05
+      }
+     ]
+    },
+    "label": "assumed",
+    "note": "calms after 8 s of quiet"
+   },
+   {
+    "from": "calm",
+    "to": "scorched",
+    "when": {
+     "sense": "heat",
+     "above": 0.35,
+     "for": 1.5
+    },
+    "label": "assumed",
+    "note": "held in strong heat"
+   },
+   {
+    "from": "alert",
+    "to": "scorched",
+    "when": {
+     "sense": "heat",
+     "above": 0.35,
+     "for": 1.5
+    },
+    "label": "assumed"
+   },
+   {
+    "from": "scorched",
+    "to": "calm",
+    "when": {
+     "all": [
+      {
+       "elapsedInState": {
+        "atLeast": 30
+       }
+      },
+      {
+       "sense": "heat",
+       "below": 0.05
+      }
+     ]
+    },
+    "label": "assumed",
+    "note": "recovers after 30 s away from heat"
+   }
+  ]
  },
  {
   "schema": "aetherforge.script",

@@ -140,11 +140,48 @@ export const METRICS = {
   structure: ['partsInState', 'partsBurning', 'partsIgnited', 'ignitedBefore', 'baseBeforeTop', 'baseIgnited', 'swayRatio'],
   particles: ['meanHeight', 'meanX', 'count'], volume: ['total', 'lowFraction', 'nearFraction'], object: ['airborne', 'meanHeight', 'meanX', 'burnt'],
   fire: ['fuel', 'flameHeight', 'embers', 'leanX', 'flameLengthM', 'flameRenderPx', 'flameTipPx', 'flameTipRatio', 'heatReleaseKW', 'massLossRateNow', 'heskestadValid'],
-  creature: ['everChose', 'chosenNow', 'finalDistanceTo'], force: ['windAt', 'wakeRatio']
+  creature: ['everChose', 'chosenNow', 'finalDistanceTo', 'inState', 'everInState'], force: ['windAt', 'wakeRatio']
 };
 export const FORBIDDEN_IN_CODE = ['window', 'document', 'fetch', 'eval', 'Function', 'Math.random', 'Date', 'import', 'globalThis', 'XMLHttpRequest', 'localStorage', 'sessionStorage', 'indexedDB', 'WebSocket', 'require', 'process', 'setTimeout', 'setInterval'];
 
 // ---------------- validator: plain-English errors ----------------
+// States and transitions (standard 1.1), shared by structures (per part, with materials) and creatures (per individual, no materials).
+function validateStateMachine(s, E, Wn, mats) {
+  const states = s.states || {}, trs = Array.isArray(s.transitions) ? s.transitions : [], isStruct = s.type === 'structure';
+  const stateNames = Object.keys(states);
+  if (!stateNames.length) E(isStruct ? 'A structure needs "states".' : '"states" is empty.');
+  stateNames.forEach(n => { const d = states[n] || {};
+    for (const k of Object.keys(d)) if (!STRUCTURE_STATE_KEYS.includes(k)) E(`State "${n}": unknown field "${k}". Use: ${STRUCTURE_STATE_KEYS.join(', ')}.`);
+    if (!isStruct && (d.writes || d.spawns)) E(`State "${n}": creature states cannot write or spawn yet. Only "look" and "terminal".`);
+    for (const k of Object.keys(d.writes || {})) { if (!ident(k)) E(`State "${n}": writes "${k}" is not a valid channel name.`); else if (!(s.writes || []).includes(k)) E(`State "${n}" writes "${k}" but it is not in the script's "writes" list.`); if (!isNum(d.writes[k]) || d.writes[k] < 0 || d.writes[k] > 1) E(`State "${n}": writes "${k}" must be a number from 0 to 1.`); }
+    if (d.spawns && d.spawns.embers) { const e = d.spawns.embers; if (!isNum(e.rate) || e.rate < 0 || e.rate > 20) E(`State "${n}": embers rate must be from 0 to 20 per second.`); if (!LABELS.includes(e.label)) E(`State "${n}": embers need an evidence "label".`); } });
+  if (!(s.initialState in states)) E('"initialState" must name a defined state.');
+  const sensesList = s.senses || [], condErrs = [];
+  const senseAllowed = n => sensesList.includes(n) || (!isStruct && (n in DERIVED || n === 'threat' || n === 'disturbance'));
+  const checkCond = (c, where) => {
+    if (!c || typeof c !== 'object') { condErrs.push(`${where}: a condition must be an object.`); return; }
+    if (c.any || c.all) { const arr = c.any || c.all; if (!Array.isArray(arr) || !arr.length) condErrs.push(`${where}: "any"/"all" needs a list.`); else arr.forEach(x => checkCond(x, where)); return; }
+    if (c.elapsedInState) { const e = c.elapsedInState; if (!(isNum(e.atLeast) ^ (typeof e.atLeastMaterial === 'string'))) condErrs.push(`${where}: elapsedInState needs exactly one of "atLeast" (seconds) or "atLeastMaterial".`);
+      if (typeof e.atLeastMaterial === 'string') { if (!mats) condErrs.push(`${where}: "atLeastMaterial" needs materials, which only structures have.`); else if (!STRUCTURE_PROPS.includes(e.atLeastMaterial)) condErrs.push(`${where}: "${e.atLeastMaterial}" is not a material property.`); else for (const [mn, m] of Object.entries(mats)) if (!(e.atLeastMaterial in (m || {}))) condErrs.push(`${where}: material "${mn}" does not define "${e.atLeastMaterial}".`); }
+      return; }
+    if (!c.sense || !senseAllowed(c.sense)) { condErrs.push(`${where}: "${c.sense}" is not in the script's senses list.`); return; }
+    const lim = [isNum(c.above), isNum(c.below), typeof c.aboveMaterial === 'string', typeof c.belowMaterial === 'string'].filter(Boolean).length;
+    if (lim !== 1) condErrs.push(`${where}: give exactly one of above, below, aboveMaterial or belowMaterial.`);
+    for (const k of ['aboveMaterial', 'belowMaterial']) if (typeof c[k] === 'string') { if (!mats) { condErrs.push(`${where}: "${k}" needs materials, which only structures have.`); continue; } if (!STRUCTURE_PROPS.includes(c[k])) condErrs.push(`${where}: "${c[k]}" is not a material property. Use: ${STRUCTURE_PROPS.join(', ')}.`); for (const [mn, m] of Object.entries(mats)) if (!(c[k] in (m || {}))) condErrs.push(`${where}: material "${mn}" does not define "${c[k]}".`); }
+  };
+  trs.forEach((t, i) => {
+    const w = `Transition ${i + 1}`;
+    if (!(t.from in states)) E(`${w}: "from" ${t.from} is not a defined state.`); if (!(t.to in states)) E(`${w}: "to" ${t.to} is not a defined state.`);
+    if (!LABELS.includes(t.label)) E(`${w} needs an evidence "label".`);
+    if (t.when && t.when.for !== undefined && !(isNum(t.when.for) && t.when.for >= 0)) E(`${w}: "when.for" must be seconds, 0 or more.`);
+    checkCond(t.when, w);
+  });
+  condErrs.forEach(m => E(m));
+  const seen = new Set([s.initialState]); let grew = true; while (grew) { grew = false; for (const t of trs) if (seen.has(t.from) && !seen.has(t.to) && t.to in states) { seen.add(t.to); grew = true; } }
+  stateNames.forEach(n => { if (!seen.has(n)) E(`State "${n}" can never be reached from "${s.initialState}".`); });
+  stateNames.forEach(n => { if (!states[n].terminal && !trs.some(t => t.from === n)) Wn(`State "${n}" has no way out and is not marked "terminal".`); });
+}
+
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 const ident = s => typeof s === 'string' && /^[a-z][a-z0-9_-]*$/i.test(s);
 export function validateScript(s, { channels = [] } = {}) {
@@ -210,39 +247,16 @@ export function validateScript(s, { channels = [] } = {}) {
     parts.forEach((p, i) => { if (p.attachedTo !== undefined && !partIds.has(p.attachedTo)) E(`Part "${p.id}": attachedTo "${p.attachedTo}" is not a part.`); });
     parts.forEach(p => { const seen = new Set(); let c = p; while (c && c.attachedTo !== undefined) { if (seen.has(c.id)) { E(`Part "${p.id}": attachedTo forms a loop.`); break; } seen.add(c.id); c = parts.find(x => x.id === c.attachedTo); } });
     if (total > (st.partLimit ?? STRUCTURE_LIMIT)) E(`The parts add up to ${total}, more than the limit of ${st.partLimit ?? STRUCTURE_LIMIT}.`);
-    const stateNames = Object.keys(states);
-    if (!stateNames.length) E('A structure needs "states".');
-    stateNames.forEach(n => { const d = states[n] || {}; for (const k of Object.keys(d)) if (!STRUCTURE_STATE_KEYS.includes(k)) E(`State "${n}": unknown field "${k}". Use: ${STRUCTURE_STATE_KEYS.join(', ')}.`); for (const k of Object.keys(d.writes || {})) { if (!ident(k)) E(`State "${n}": writes "${k}" is not a valid channel name.`); else if (!(s.writes || []).includes(k)) E(`State "${n}" writes "${k}" but it is not in the script's "writes" list.`); if (!isNum(d.writes[k]) || d.writes[k] < 0 || d.writes[k] > 1) E(`State "${n}": writes "${k}" must be a number from 0 to 1.`); }
-      if (d.spawns && d.spawns.embers) { const e = d.spawns.embers; if (!isNum(e.rate) || e.rate < 0 || e.rate > 20) E(`State "${n}": embers rate must be from 0 to 20 per second.`); if (!LABELS.includes(e.label)) E(`State "${n}": embers need an evidence "label".`); } });
-    if (!(s.initialState in states)) E('"initialState" must name a defined state.');
-    const sensesList = s.senses || [], condErrs = [];
-    const checkCond = (c, where) => {
-      if (!c || typeof c !== 'object') { condErrs.push(`${where}: a condition must be an object.`); return; }
-      if (c.any || c.all) { const arr = c.any || c.all; if (!Array.isArray(arr) || !arr.length) condErrs.push(`${where}: "any"/"all" needs a list.`); else arr.forEach(x => checkCond(x, where)); return; }
-      if (c.elapsedInState) { const e = c.elapsedInState; if (!(isNum(e.atLeast) ^ (typeof e.atLeastMaterial === 'string'))) condErrs.push(`${where}: elapsedInState needs exactly one of "atLeast" (seconds) or "atLeastMaterial".`); return; }
-      if (!c.sense || !sensesList.includes(c.sense)) { condErrs.push(`${where}: "${c.sense}" is not in the script's senses list.`); return; }
-      const lim = [isNum(c.above), isNum(c.below), typeof c.aboveMaterial === 'string', typeof c.belowMaterial === 'string'].filter(Boolean).length;
-      if (lim !== 1) condErrs.push(`${where}: give exactly one of above, below, aboveMaterial or belowMaterial.`);
-      for (const k of ['aboveMaterial', 'belowMaterial']) if (typeof c[k] === 'string' && !STRUCTURE_PROPS.includes(c[k])) condErrs.push(`${where}: "${c[k]}" is not a material property. Use: ${STRUCTURE_PROPS.join(', ')}.`);
-      for (const k of ['aboveMaterial', 'belowMaterial']) if (typeof c[k] === 'string') for (const [mn, m] of Object.entries(mats)) if (!(c[k] in (m || {}))) condErrs.push(`${where}: material "${mn}" does not define "${c[k]}".`);
-    };
-    trs.forEach((t, i) => {
-      const w = `Transition ${i + 1}`;
-      if (!(t.from in states)) E(`${w}: "from" ${t.from} is not a defined state.`); if (!(t.to in states)) E(`${w}: "to" ${t.to} is not a defined state.`);
-      if (!LABELS.includes(t.label)) E(`${w} needs an evidence "label".`);
-      if (t.when && t.when.for !== undefined && !(isNum(t.when.for) && t.when.for >= 0)) E(`${w}: "when.for" must be seconds, 0 or more.`);
-      checkCond(t.when, w);
-      if (t.when && t.when.elapsedInState && typeof t.when.elapsedInState.atLeastMaterial === 'string') { if (!STRUCTURE_PROPS.includes(t.when.elapsedInState.atLeastMaterial)) E(`${w}: "${t.when.elapsedInState.atLeastMaterial}" is not a material property.`); else for (const [mn, m] of Object.entries(mats)) if (!(t.when.elapsedInState.atLeastMaterial in (m || {}))) E(`${w}: material "${mn}" does not define "${t.when.elapsedInState.atLeastMaterial}".`); }
-    });
-    condErrs.forEach(m => E(m));
-    // every state must be reachable from the initial state
-    const seen = new Set([s.initialState]); let grew = true; while (grew) { grew = false; for (const t of trs) if (seen.has(t.from) && !seen.has(t.to) && t.to in states) { seen.add(t.to); grew = true; } }
-    stateNames.forEach(n => { if (!seen.has(n)) E(`State "${n}" can never be reached from "${s.initialState}".`); });
-    stateNames.forEach(n => { if (!states[n].terminal && !trs.some(t => t.from === n)) Wn(`State "${n}" has no way out and is not marked "terminal".`); });
+    validateStateMachine(s, E, Wn, mats);
     if (Object.keys(s.tendencies || {}).length) E('A structure has no tendencies. Put its numbers in "materials".');
     if (s.behaviours) E('A structure has no "behaviours". Use "states" and "transitions".');
   }
 
+  // states on other types: creatures may carry them (per individual); the other types not yet
+  if (s.type !== 'structure' && (s.states || s.transitions || s.initialState)) {
+    if (s.type !== 'creature') E('States are supported on structures and creatures so far.');
+    else { if (s.version !== '1.1') E('A creature with states needs "version": "1.1".'); validateStateMachine(s, E, Wn, null); }
+  }
   // tendencies with evidence
   const td = s.tendencies || {};
   if (typeof td !== 'object' || Array.isArray(td)) E('"tendencies" must be an object.');
@@ -283,7 +297,7 @@ export function validateScript(s, { channels = [] } = {}) {
         (b.terms || []).forEach((t, j) => {
           const ins = t.inputs || (t.input ? [t.input] : []);
           if (!ins.length) E(`${n}, term ${j + 1}: needs "input" or "inputs".`);
-          ins.forEach(x => { if (!senseOk(x)) E(`${n}, term ${j + 1}: "${x}" is not something it can sense or a trait.`); else if (!(x in DERIVED) && !TRAITS.includes(x) && !(s.senses || []).includes(x)) E(`${n}, term ${j + 1} uses "${x}" but it is not in the senses list.`); });
+          ins.forEach(x => { if (/^state:/.test(x)) { if (!(s.states && x.slice(6) in s.states)) E(`${n}, term ${j + 1}: "${x}" names a state the script does not define.`); return; } if (!senseOk(x)) E(`${n}, term ${j + 1}: "${x}" is not something it can sense or a trait.`); else if (!(x in DERIVED) && !TRAITS.includes(x) && !(s.senses || []).includes(x)) E(`${n}, term ${j + 1} uses "${x}" but it is not in the senses list.`); });
           if (!isNum(t.weight)) E(`${n}, term ${j + 1}: needs a numeric "weight".`);
         });
         const m = b.move || {};

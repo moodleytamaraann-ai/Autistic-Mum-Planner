@@ -96,3 +96,16 @@ After the tree, the gecko gets states through the same fields. For example `calm
 Single-seed tests of the two order claims were removed because they failed on some seeds. A claim that holds only in most runs is a frequency, not a rule.
 
 **Live scene:** the tree appears in the element mixer (on/off, no amount slider), the inspector shows its materials, parts and states, and it is drawn by state with wind sway as a render offset.
+
+## 11. Generality check: the gecko (result)
+
+**Result: the schema as first built was structure-only, so the standard needed a change. It was made before rolling out further.**
+
+- The state machine (conditions, hold times, time in state, transitions) moved into shared runtime functions (`stateCond`, `stateNext`, `stateApply`) used by both structures (per part) and creatures (per individual). The structure tests are unchanged.
+- The validator's state checks moved into one shared function, `validateStateMachine`, so structures and creatures follow the same rules. Creatures have no materials, so material conditions are rejected for them. Creature states cannot write or spawn yet. Other types cannot carry states yet.
+- **States feed intelligence:** a creature's behaviour terms can read `state:<name>` (1 in that state, 0 otherwise).
+- New creature measures: `inState:<state>`, `everInState:<state>`.
+
+**The gecko (version 1.1):** states calm, alert and scorched. A disturbance above 0.3 makes it alert; 8 s of quiet calms it; 1.5 s of strong heat (above 0.35) scorches it; it recovers after 30 s away from heat. An alert gecko retreats more readily (+0.25), a scorched gecko seeks cover (+0.5) and does not bask (−0.3). All ASSUMED.
+
+**Tests** (`tests/test-creature-states.mjs` and the gecko's built-in tests): 7 validator rejections; a creature without states is still valid on 1.0; a blast at 2 s makes it alert at once and it calms after 8 s; 1 s of heat does not scorch it, 5 s does, for the 30 s recovery; a scorched gecko chose cover for 16 s and never basked, an unheated one never chose cover; the same seed gives the same states; all 4 gecko built-in tests pass (its 2 original tests unchanged).

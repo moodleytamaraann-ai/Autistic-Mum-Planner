@@ -264,6 +264,28 @@ class ObjectEngine {
   inspect() { return { bodies: this.bodies.length, airborne: this.metric('airborne') }; }
 }
 
+// ---------- shared state machine (version 1.1): used by structures (per part) and creatures (per individual) ----------
+// A carrier is anything with { state, tIn, holds }. ctx gives sense(name) and prop(key) for that carrier.
+function stateCond(c, ctx, carrier) {
+  if (c.any) return c.any.some(x => stateCond(x, ctx, carrier));
+  if (c.all) return c.all.every(x => stateCond(x, ctx, carrier));
+  if (c.elapsedInState) { const e = c.elapsedInState; return carrier.tIn >= (Object.prototype.hasOwnProperty.call(e, 'atLeast') ? e.atLeast : ctx.prop(e.atLeastMaterial)); }
+  const x = ctx.sense(c.sense), has = k => Object.prototype.hasOwnProperty.call(c, k);
+  if (has('above')) return x > c.above; if (has('below')) return x < c.below;
+  if (has('aboveMaterial')) return x > ctx.prop(c.aboveMaterial); return x < ctx.prop(c.belowMaterial);
+}
+// Advances time in state, updates the hold timers and returns the state to move to (or null). Does not apply it.
+function stateNext(carrier, transitions, dt, ctx) {
+  carrier.tIn += dt;
+  for (let i = 0; i < transitions.length; i++) {
+    const t = transitions[i]; if (t.from !== carrier.state) continue;
+    const on = stateCond(t.when, ctx, carrier); carrier.holds[i] = on ? (carrier.holds[i] || 0) + dt : 0;
+    if (on && carrier.holds[i] >= (t.when.for || 0)) return t.to;
+  }
+  return null;
+}
+function stateApply(carrier, to) { if (to && to !== carrier.state) { carrier.state = to; carrier.tIn = 0; carrier.holds = []; return true; } return false; }
+
 // ---------- structure engine: an entity made of parts with materials and states (version 1.1) ----------
 // Named structure constants. Labels: ASSUMED = working value with no verified source; ARTISTIC = chosen for the look; CONTROL = numerical.
 const STRUCT_CONST = {
@@ -326,29 +348,16 @@ class StructureEngine {
     }
     return senseAt(w, p.x, p.y, name);
   }
-  cond(c, p) {
-    if (c.any) return c.any.some(x => this.cond(x, p));
-    if (c.all) return c.all.every(x => this.cond(x, p));
-    if (c.elapsedInState) { const e = c.elapsedInState; return p.tIn >= (hasOwn(e, 'atLeast') ? e.atLeast : this.prop(p, e.atLeastMaterial)); }
-    const x = this.sense(p, c.sense);
-    if (hasOwn(c, 'above')) return x > c.above; if (hasOwn(c, 'below')) return x < c.below;
-    if (hasOwn(c, 'aboveMaterial')) return x > this.prop(p, c.aboveMaterial); return x < this.prop(p, c.belowMaterial);
-  }
+  ctxOf(p) { return { sense: n => this.sense(p, n), prop: k => this.prop(p, k) }; }
   step(dt) {
     const w = this.world, R = this.rng, S = this.script.states; this.t += dt;
     // 1. decide every part's next state from the CURRENT states of all parts (order does not matter)
     const next = [];
     for (const p of this.parts) {
-      p.tIn += dt; let to = null;
-      for (let i = 0; i < this.trs.length; i++) {
-        const t = this.trs[i]; if (t.from !== p.state) continue;
-        const on = this.cond(t.when, p); p.holds[i] = on ? (p.holds[i] || 0) + dt : 0;
-        if (on && p.holds[i] >= (t.when.for || 0)) { to = t.to; break; }
-      }
-      next.push(to);
+      next.push(stateNext(p, this.trs, dt, this.ctxOf(p)));
       p.sway = clamp(senseAt(w, p.x, p.y, 'wind') * (1 - (this.mats[p.material].stiffness ? this.mats[p.material].stiffness.value : 0)));
     }
-    this.parts.forEach((p, i) => { if (next[i] && next[i] !== p.state) { p.state = next[i]; p.tIn = 0; p.holds = []; if (p.ignitedAt === null && (p.state === 'smouldering' || p.state === 'flaming')) p.ignitedAt = this.t; } });
+    this.parts.forEach((p, i) => { if (stateApply(p, next[i]) && p.ignitedAt === null && (p.state === 'smouldering' || p.state === 'flaming')) p.ignitedAt = this.t; });
     // 2. give off what the new state gives off: heat and smoke into the shared fields, embers as parcels
     for (const p of this.parts) {
       const d = S[p.state], wr = d.writes; if (!wr) continue;
@@ -550,6 +559,9 @@ class CreatureEngine {
       core: new EntityIntelligenceCore({ profile: this.profile, decisionStrategy: selector, entityName: script.name })
     }));
     for (const ind of this.individuals) ind.x = clamp(ind.x, 20, W - 20);
+    // optional states (standard 1.1): each individual carries its own state; behaviours can read it as state:<name>
+    this.stateNames = script.states ? Object.keys(script.states) : [];
+    if (script.states) for (const ind of this.individuals) ind.fsm = { state: script.initialState, tIn: 0, holds: [], enteredAt: {} };
   }
   buildProfile() {
     const s = this.script, termVal = (t, i) => { let v = (t.inputs || [t.input]).reduce((a, k) => a * (i[k] ?? 0), 1); if (t.invert) v = 1 - v; if (t.above !== undefined) v = Math.max(0, v - t.above); return v * t.weight; };
@@ -579,6 +591,11 @@ class CreatureEngine {
     for (const ind of this.individuals) {
       ind.sens = Math.max(0, ind.sens - .003 * dt);
       const sn = this.senses(ind);
+      if (ind.fsm) {   // states move first, from what the individual senses now; then they feed its decision as state:<name>
+        const to = stateNext(ind.fsm, s.transitions || [], dt, { sense: n => sn[n] ?? senseAt(w, ind.x, ind.y, n), prop: () => 0 });
+        if (stateApply(ind.fsm, to)) { ind.fsm.enteredAt[to] = w.t; w.addLog(ind.name, `state: ${to}`); }
+        for (const n of this.stateNames) sn['state:' + n] = ind.fsm.state === n ? 1 : 0;
+      }
       if (sn.disturbance > .35 && !ind.startled) { ind.startled = true; ind.sens = Math.min(.4, ind.sens + T.startleSensitisation); w.addLog(ind.name, `startled; reactivity +${T.startleSensitisation}`); }
       if (sn.disturbance < .08) ind.startled = false;
       const canDecide = !ind.last || (w.steps % every === 0 && (w.steps - ind.switchStep >= dwell || sn.threat > (ind.last.snapshot.threat || 0) + .25));
@@ -620,6 +637,8 @@ class CreatureEngine {
   publicState() { return { individuals: this.individuals, tendencies: this.base }; }
   hashInto(mix) { for (const i of this.individuals) { mix(i.x); mix(i.y); mix(i.state.ticks); } }
   metric(name, arg) { const I = this.individuals;
+    if (name === 'inState') return I.filter(i => i.fsm && i.fsm.state === arg).length;
+    if (name === 'everInState') return I.filter(i => i.fsm && i.fsm.enteredAt[arg] !== undefined).length;
     if (name === 'everChose') return I.filter(i => i.history.some(h => h.behaviour === arg)).length;
     if (name === 'chosenNow') return I.filter(i => i.behaviourId === arg).length;
     if (name === 'finalDistanceTo') { const t = this.world.tag(arg); return t ? I.reduce((a, i) => a + Math.abs(i.x - t.x), 0) / I.length : Infinity; } }
