@@ -98,7 +98,7 @@ export const TYPES = {
       flickerDepth: T('', 0, .5, .2, 'how much the flame height swings with the flicker'),
       heatIntensity: T('', 0, 1, .9, 'dimensionless 0 to 1 heat intensity at full strength (not kW)'),
       flameParcelRate: T('/s', 0, 200, 60, 'flame parcels emitted per second at full heat'),
-      flameHeight: T('px', 10, 200, 70, 'how far the flames reach'),
+      flameLaunchScale: T('px', 10, 200, 70, 'launch speed scale of flame parcels (not a height; the measured height is the flameHeight measurement)'),
       buoyancy: T('px/s2', 0, 400, 160, 'upward acceleration of the hot gas'),
       windLean: T('', 0, 1, .6, 'how far the wind bends the flames'),
       humidityDamp: T('', 0, 1, .7, 'how much damp air reduces the heat and the flame size'),

@@ -168,7 +168,7 @@ function buildFire(d, s, v) {
     burnRate: A(clamp(.012 + (1 - d.persistence) * .07, 0, .5), 'fuel used per second; longer-lasting fires burn slower'),
     heatIntensity: A(clamp(.35 + d.intensity * .6, 0, 1), 'from the designer intensity (dimensionless, not kW)'),
     flameParcelRate: A(clamp(20 + d.intensity * 120, 0, 200)),
-    flameHeight: A(clamp(25 + d.rise * 150, 10, 200), 'from the designer rise'),
+    flameLaunchScale: A(clamp(25 + d.rise * 150, 10, 200), 'from the designer rise (launch speed scale, not a height)'),
     buoyancy: A(clamp(60 + d.rise * 220, 0, 400)),
     windLean: A(clamp(d.wind, 0, 1), 'from the designer wind sensitivity'),
     humidityDamp: A(clamp(d.humidity, 0, 1), 'from the designer humidity sensitivity'),
@@ -181,7 +181,7 @@ function buildFire(d, s, v) {
     flickerDepth: A(clamp(.1 + d.intensity * .2, 0, .5)),
     heatRadius: A(clamp(14 + d.intensity * 40, 5, 120))
   };
-  s.reactions = [{ when: { sense: 'humidity', above: .85 }, change: { tendency: 'flameHeight', times: .7 }, label: 'assumed', note: 'damp air shortens flames' }];
+  s.reactions = [{ when: { sense: 'humidity', above: .85 }, change: { tendency: 'flameLaunchScale', times: .7 }, label: 'assumed', note: 'damp air shortens flames' }];
   s.tests = [{ name: 'flames rise in still air', seconds: 4, setup: { wind: 0, gust: 0, spread: 8, sun: .2 }, measure: 'flameHeight', expect: { op: '>', value: 10 } }];
   s.look = { draw: 'flame', colour: d.colour };
   return s;

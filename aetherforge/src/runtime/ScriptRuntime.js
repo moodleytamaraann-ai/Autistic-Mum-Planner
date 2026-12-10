@@ -289,7 +289,7 @@ class FireEngine {
     // 3. flames: hot parcels that rise, lean with the wind and die young
     this.acc += heat * eff('flameParcelRate') * dt;
     while (this.acc >= 1 && this.p.length < 900) {
-      this.acc--; const H = eff('flameHeight') * (.3 + .7 * heat) * fs, sp = H * (1.1 + R() * .7);
+      this.acc--; const H = eff('flameLaunchScale') * (.3 + .7 * heat) * fs, sp = H * (1.1 + R() * .7);
       this.p.push({ kind: 'flame', x: src.x + (R() - .5) * 16, y: src.y - 2, vx: (R() - .5) * 14, vy: -sp, th: clamp(heat * (.75 + R() * .25)), age: 0, life: .35 + H / 120 * (.7 + R() * .5), size: 5 + H * .11 * (.6 + R() * .6) });
     }
     if (this.acc > 3) this.acc = 3;

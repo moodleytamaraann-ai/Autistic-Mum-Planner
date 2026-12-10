@@ -616,11 +616,11 @@ export const LIBRARY = [
     "label": "artistic",
     "note": "flame parcels per second at full heat"
    },
-   "flameHeight": {
+   "flameLaunchScale": {
     "value": 70,
     "unit": "px",
     "label": "artistic",
-    "note": "how far the flames reach; tune by eye against reference footage"
+    "note": "launch speed scale of flame parcels, in px, not a height. The flame height is measured (flameHeight measurement). Replace with physical flame length (Register P06)."
    },
    "buoyancy": {
     "value": 160,
@@ -687,7 +687,7 @@ export const LIBRARY = [
      "above": 0.85
     },
     "change": {
-     "tendency": "flameHeight",
+     "tendency": "flameLaunchScale",
      "times": 0.7
     },
     "label": "assumed",
