@@ -95,7 +95,7 @@ const st = (inst, id, state) => inst.parts.filter(p => p.id === id && p.state ==
 { const { w, inst } = make(base, { fire: false }); inst.parts.forEach(p => { p.x = -500; }); const a = inst.parts[0], b = inst.parts[1], c = inst.parts[2]; a.x = 300; a.y = 495; b.x = 312; b.y = 495; c.x = 420; c.y = 495; a.state = 'flaming'; a.tIn = 0; b.state = 'smouldering'; b.tIn = 0; run(w, 20);
   ok(b.state === 'flaming', 'a flaming part sets a touching smouldering neighbour alight', b.state); ok(c.state === 'intact', 'a part 120 units away is untouched', c.state); }
 // wind bends thin parts more than thick ones
-{ const { w, inst } = make(base, { fire: false, wind: true, ctl: { wind: .6 } }); run(w, 2); const r = inst.metric('swayRatio', 'branch:trunk'); ok(r > 2, 'wind bends branches more than the trunk', 'ratio ' + r.toFixed(1)); }
+{ const { w, inst } = make(base, { fire: false, wind: true, ctl: { wind: 0.264 } }); run(w, 2); const r = inst.metric('swayRatio', 'branch:trunk'); ok(r > 2, 'wind bends branches more than the trunk', 'ratio ' + r.toFixed(1)); }
 // embers from a flaming part
 { const { w, inst } = make(base, { fire: false }); inst.parts.filter(p => p.id === 'branch').forEach(p => { p.state = 'flaming'; p.tIn = 0; }); run(w, 20); ok(inst.embers.length > 0, 'flaming parts throw embers', inst.embers.length + ' embers'); }
 // a script test with structureAt and a companion runs through runScriptTests

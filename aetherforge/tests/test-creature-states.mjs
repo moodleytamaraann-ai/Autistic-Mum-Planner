@@ -42,7 +42,7 @@ const heated = heatSecs => { const { w, inst, ind } = world(); let scorched = 0;
 { const moth = L('creature.moth'), smoke = L('element.smoke');
   ok(validateScript(moth).valid, 'the moth with states is valid', validateScript(moth).errors.join(' | '));
   const r = runScriptTests(moth, { library: [gusty, smoke] }); ok(r.valid && r.failed === 0, 'the moth passes all its built-in tests (' + r.passed + '/' + (r.passed + r.failed) + ')', JSON.stringify(r.results.filter(x => !x.pass).map(x => x.name)));
-  const run = heatSecs => { const w = new World({ seed: 7 }); Object.assign(w.ctl, { wind: .05, gust: 0, spread: 8, sun: .05 }); w.add(gusty); const inst = w.add(moth); const ind = inst.individuals[0]; let singed = 0; const chose = {};
+  const run = heatSecs => { const w = new World({ seed: 7 }); Object.assign(w.ctl, { wind: 0.022, gust: 0, spread: 8, sun: .05 }); w.add(gusty); const inst = w.add(moth); const ind = inst.individuals[0]; let singed = 0; const chose = {};
     for (let i = 0; i < 60 * 30; i++) { w.channel('heat').grid.fill(0); if (i >= 60 * 4 && i < 60 * (4 + heatSecs)) { const G = w.channel('heat').grid; const [ci, cj] = w.cellOf(ind.x, ind.y); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = (cj + b) * 50 + ci + a; if (k >= 0 && k < G.length) G[k] = .8; } }
       inst.step(DT); w.steps++; w.t += DT; if (ind.fsm.state === 'singed') singed += DT; if (i >= 60 * 8) chose[ind.behaviourId] = (chose[ind.behaviourId] || 0) + DT; }
     return { singed, chose, state: ind.fsm.state }; };

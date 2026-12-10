@@ -58,7 +58,7 @@ if (root) {
       <label class="control-range"><span>Time of day <output id="lvHourO">12:00</output></span><input id="lvHour" type="range" min="0" max="1439" value="720"></label>
       <label class="control-range"><span>Time-lapse speed <output id="lvDayO"></output></span><input id="lvDay" type="range" min="0" max="100" value="45"></label>
       <label class="tiny" style="display:flex;align-items:center;gap:8px;color:var(--muted)"><input type="checkbox" id="lvTempFollows" checked> Temperature follows the time of day (warmest mid-afternoon)</label>
-      <label class="control-range"><span>Wind strength <output id="lvWindO"></output></span><input id="lvWind" type="range" min="0" max="100" value="35"></label>
+      <label class="control-range"><span>Wind (0 to 10 m/s) <output id="lvWindO"></output></span><input id="lvWind" type="range" min="0" max="100" value="15"></label>
       <label class="control-range"><span>Gustiness <output id="lvGustO"></output></span><input id="lvGustAmt" type="range" min="0" max="100" value="40"></label>
       <label class="control-range"><span>Temperature <output id="lvTempO"></output></span><input id="lvTemp" type="range" min="0" max="35" value="14"></label>
       <label class="control-range"><span>Air moisture (T − dew point) <output id="lvSpreadO"></output></span><input id="lvSpread" type="range" min="5" max="120" value="60"></label>
@@ -100,7 +100,7 @@ if (root) {
   }
   // ---- conditions ----
   const bind = (id, out, fmt, set) => { const el = $(id), o = $(out); const f = () => { if (world) set(+el.value); o.textContent = fmt(+el.value); }; el.oninput = f; return f; };
-  const binders = [bind('lvWind', 'lvWindO', v => v + '%', v => world.ctl.wind = v / 100), bind('lvGustAmt', 'lvGustO', v => v + '%', v => world.ctl.gust = v / 100),
+  const binders = [bind('lvWind', 'lvWindO', v => (v / 10).toFixed(1) + ' m/s', v => world.ctl.wind = v / 100), bind('lvGustAmt', 'lvGustO', v => v + '%', v => world.ctl.gust = v / 100),
     bind('lvTemp', 'lvTempO', v => v + ' °C', v => world.ctl.temp = v), bind('lvSpread', 'lvSpreadO', v => (v / 10).toFixed(1) + ' °C', v => world.ctl.spread = v / 10), bind('lvSun', 'lvSunO', v => v + '%', v => world.ctl.sun = v / 100)];
   const readControls = () => binders.forEach(f => f());
   // ---- size of the selected element (kept across Reset) ----

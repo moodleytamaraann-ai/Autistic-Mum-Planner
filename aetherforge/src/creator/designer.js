@@ -119,7 +119,7 @@ function buildCreature(d, s, cat, v) {
   if (air && d.wind > .2) B.push({ id: 'brace', label: 'LAND & BRACE', base: .03, terms: [{ input: 'windLoad', above: r2(.75 - d.wind * .3), weight: 2.2 }], move: { mode: 'land' } });
   s.behaviours = B;
   s.reactions = [{ when: { sense: 'visibility', below: .5 }, change: { tendency: 'speed', times: r2(.5 + d.confidence * .4) }, label: 'assumed', note: 'slows when it cannot see far' }];
-  s.tests = [{ name: 'flees a blast beside it', seconds: 6, setup: { wind: .05, gust: 0, spread: 8, sun: .5 }, events: [{ type: 'blast', at: 3, where: 'individual' }], measure: 'everChose:flee', expect: { op: '>=', value: 1 } }];
+  s.tests = [{ name: 'flees a blast beside it', seconds: 6, setup: { wind: 0.022, gust: 0, spread: 8, sun: .5 }, events: [{ type: 'blast', at: 3, where: 'individual' }], measure: 'everChose:flee', expect: { op: '>=', value: 1 } }];
   s.look = { draw: cat === 'insect' && air ? 'moth' : v.label === 'Gecko' || cat === 'animal' && d.type === 'reptile' ? 'gecko' : 'dot', colour: d.colour };
   return s;
 }
@@ -130,7 +130,7 @@ function buildElement(d, s, v) {
     s.senses = ['temperature', 'humidity', 'wind', 'light']; s.writes = [ch];
     s.tendencies = { condense: A(.4 + d.intensity * .9), evaporate: A(clamp(.9 - d.persistence * .8, 0, 5)), sunBurnOff: A(clamp(.3 - d.persistence * .25, 0, 2)), settle: A(v.volume === 'near' ? -6 : 5), driftScale: A(.1 + d.wind * .3), moistureBonus: A(v.volume === 'near' ? 2.5 : 0), obscures: A(clamp(d.opacity, 0, 1)) };
     s.reactions = [];
-    s.tests = [{ name: 'forms in humid, dim air', seconds: 40, setup: { spread: v.volume === 'near' ? 3.5 : 2.5, sun: .2, wind: .05 }, measure: 'total', expect: { op: '>', value: 1 } }];
+    s.tests = [{ name: 'forms in humid, dim air', seconds: 40, setup: { spread: v.volume === 'near' ? 3.5 : 2.5, sun: .2, wind: 0.022 }, measure: 'total', expect: { op: '>', value: 1 } }];
     s.look = { draw: 'volume', colour: d.colour }; return s;
   }
   const lifts = d.rise * 160 > d.heaviness * 700 + 20;
@@ -141,7 +141,7 @@ function buildElement(d, s, v) {
     turbulence: A(clamp(10 + d.spread * 60, 0, 200)), bounce: A(d.heaviness > .5 ? .05 : .2), density: A(clamp(.03 + d.opacity * .1, 0, .5)), obscures: A(clamp(d.opacity * .8, 0, 1)) };
   s.reactions = d.humidity > .4 && d.rise > .05 ? [{ when: { sense: 'humidity', above: .95 }, change: { tendency: 'heatDecay', times: r2(1 - d.humidity * .5) }, label: 'assumed', note: 'loses lift sooner in damp air' }] : [];
   s.tests = lifts ? [{ name: 'rises in still air', seconds: 6, setup: { wind: 0, gust: 0, spread: 8, sun: .6 }, measure: 'meanHeight', expect: { op: '>', value: 30 } }]
-    : [{ name: 'is emitted and moves', seconds: 4, setup: { wind: .3, gust: 0, spread: 8, sun: .6 }, measure: 'count', expect: { op: '>', value: 5 } }];
+    : [{ name: 'is emitted and moves', seconds: 4, setup: { wind: 0.132, gust: 0, spread: 8, sun: .6 }, measure: 'count', expect: { op: '>', value: 5 } }];
   s.look = { draw: 'puff', colour: d.colour }; return s;
 }
 function buildForce(d, s, v) {
@@ -156,7 +156,7 @@ function buildObject(d, s, v) {
   s.type = 'object'; s.setup = { count: Math.round(4 + d.count * 26), area: [60, 740] }; s.senses = ['wind', 'humidity', 'ground', 'disturbance']; s.writes = [];
   s.tendencies = { size: A(6 + d.weight * 10), drag: A(clamp(2.6 - d.weight * 2.2, .1, 10)), gravity: A(clamp(60 + d.weight * 400, 0, 1200)), liftThreshold: A(clamp(25 + d.weight * 180, 0, 400)), tumble: A(d.tumble * 12), groundFriction: A(clamp(d.friction, 0, 1)), flutter: A(d.flutter * 50), lift: A(clamp(3.5 - d.weight * 3, 0, 10)) };
   s.reactions = d.stickWet > .2 ? [{ when: { sense: 'humidity', above: 1 }, change: { tendency: 'liftThreshold', times: r2(1 + d.stickWet * 2.5) }, label: 'assumed', note: 'clings to the ground when wet' }] : [];
-  s.tests = [{ name: 'strong gusty wind lifts some', seconds: 8, setup: { wind: .95, gust: .7, spread: 8, sun: .7 }, measure: 'airborne', expect: { op: '>=', value: 1 } }];
+  s.tests = [{ name: 'strong gusty wind lifts some', seconds: 8, setup: { wind: 0.418, gust: .7, spread: 8, sun: .7 }, measure: 'airborne', expect: { op: '>=', value: 1 } }];
   s.look = { draw: d.variant === 'leaves' || d.variant === 'petals' ? 'leaf' : 'body', colour: d.colour }; return s;
 }
 function buildFire(d, s, v) {

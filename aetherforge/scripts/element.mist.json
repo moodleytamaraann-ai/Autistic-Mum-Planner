@@ -62,7 +62,7 @@
       "setup": {
         "spread": 3.5,
         "sun": 0.3,
-        "wind": 0.05
+        "wind": 0.022
       },
       "measure": "nearFraction:pond",
       "expect": {

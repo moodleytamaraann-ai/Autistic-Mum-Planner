@@ -62,7 +62,7 @@
       "setup": {
         "spread": 2.5,
         "sun": 0.1,
-        "wind": 0.1
+        "wind": 0.044
       },
       "measure": "total",
       "expect": {
@@ -76,7 +76,7 @@
       "setup": {
         "spread": 8,
         "sun": 0.9,
-        "wind": 0.1
+        "wind": 0.044
       },
       "measure": "total",
       "expect": {
@@ -90,7 +90,7 @@
       "setup": {
         "spread": 2.5,
         "sun": 0.1,
-        "wind": 0.1
+        "wind": 0.044
       },
       "measure": "lowFraction",
       "expect": {

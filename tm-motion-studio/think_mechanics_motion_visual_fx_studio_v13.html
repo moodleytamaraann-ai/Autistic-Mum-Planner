@@ -1962,7 +1962,7 @@
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // entry_v2.js
+  // ../../../tmp/claude-0/s/584955444414/scratchpad/mstudio/entry_v2.js
   var entry_v2_exports = {};
   __export(entry_v2_exports, {
     DT: () => DT,
@@ -1971,7 +1971,7 @@
     World: () => World
   });
 
-  // ../../../../../../home/user/Autistic-Mum-Planner/aetherforge/src/scripts/standard.js
+  // aetherforge/src/scripts/standard.js
   var SCHEMA = "aetherforge.script";
   var SCHEMA_VERSIONS = ["1.0", "1.1"];
   var LABELS = ["source-derived", "calculated", "assumed", "artistic", "sample"];
@@ -2399,7 +2399,7 @@
     return { valid: errors.length === 0, errors, warnings };
   }
 
-  // ../../../../../../home/user/Autistic-Mum-Planner/aetherforge/src/core/EntityIntelligenceCore.js
+  // aetherforge/src/core/EntityIntelligenceCore.js
   var EntityIntelligenceCore = class {
     constructor({ profile, decisionStrategy, knowledgeEngine = null, entityName = null }) {
       this.profile = profile;
@@ -2441,7 +2441,7 @@
     }
   };
 
-  // ../../../../../../home/user/Autistic-Mum-Planner/aetherforge/src/core/UtilitySelector.js
+  // aetherforge/src/core/UtilitySelector.js
   var UtilitySelector = class {
     constructor({ switchMargin = 0.055 } = {}) {
       this.switchMargin = switchMargin;
@@ -2459,7 +2459,7 @@
     }
   };
 
-  // ../../../../../../home/user/Autistic-Mum-Planner/aetherforge/src/runtime/ScriptRuntime.js
+  // aetherforge/src/runtime/ScriptRuntime.js
   var RUNTIME_VERSION = "1.0.0";
   var W = 1e3;
   var H = 605;
@@ -2505,7 +2505,7 @@
       this.steps = 0;
       this.tags = tags;
       this.ctl = {
-        wind: 0.35,
+        wind: 0.154,
         dir: 1,
         gust: 0.4,
         temp: 14,
@@ -2724,11 +2724,11 @@
     switch (name) {
       case "wind": {
         const [u, v] = world.wind(x, y);
-        return clamp(Math.hypot(u, v) / 220);
+        return clamp(Math.hypot(u, v) / WIND_CONST.senseFullScale);
       }
       case "windUp": {
         const [, v] = world.wind(x, y);
-        return clamp(-v / 220, -1, 1);
+        return clamp(-v / WIND_CONST.senseFullScale, -1, 1);
       }
       case "temperature":
         return clamp((world.temperature(x, y) - 5) / 35);
@@ -2784,8 +2784,10 @@
     };
   }
   var WIND_CONST = {
-    fullWindSpeed: 220,
-    // ASSUMED: simulation px/s at wind control = 1 (Register V035; not m/s)
+    fullWindSpeed: 500,
+    // CALCULATED (10 Dec 2026, owner decision): wind control 1 = 10 m/s x 50 units/m = 500 units/s. Scene scale 50 units/m (V007), control 0..1 = 0..10 m/s (V035). Was 220 (assumed).
+    senseFullScale: 220,
+    // ASSUMED: wind speed (units/s) a 'wind' sense reads as 1, i.e. 4.4 m/s at 50 units/m. Unchanged from the old literal so every sense threshold keeps its meaning.
     gustNoise: 0.45,
     // ASSUMED: strength of the random gust term
     gustMin: -0.7,
@@ -3541,7 +3543,7 @@
     }
     step(dt) {
       const T2 = this.base, w = this.world, R = this.rng, src = this.src, mix = this.mix ?? 1, hasR = (this.script.reactions || []).length > 0;
-      const [wu, wv] = w.wind(src.x, src.y - 8), wind = clamp(Math.hypot(wu, wv) / 220), RH = w.relHumidity(src.x, src.y);
+      const [wu, wv] = w.wind(src.x, src.y - 8), wind = clamp(Math.hypot(wu, wv) / WIND_CONST.senseFullScale), RH = w.relHumidity(src.x, src.y);
       this.damp = clamp((RH - FIRE_CONST.humidityThreshold) / FIRE_CONST.humiditySpan) * T2.humidityDamp;
       const sense = (n) => n === "humidity" ? RH : n === "wind" ? wind : senseAt(w, src.x, src.y, n);
       const eff = (k) => hasR ? applyReactions(this.script, T2, k, sense) : T2[k];
@@ -3910,7 +3912,7 @@
     }
   };
 
-  // ../../../../../../home/user/Autistic-Mum-Planner/aetherforge/src/scripts/library.js
+  // aetherforge/src/scripts/library.js
   var LIBRARY = [
     {
       "schema": "aetherforge.script",
@@ -4159,7 +4161,7 @@
           "name": "retreats from a blast beside it",
           "seconds": 10,
           "setup": {
-            "wind": 0.05,
+            "wind": 0.022,
             "spread": 8,
             "sun": 0.7
           },
@@ -4180,7 +4182,7 @@
           "name": "heads for the shade of the rock in bright light",
           "seconds": 14,
           "setup": {
-            "wind": 0.05,
+            "wind": 0.022,
             "gust": 0,
             "spread": 8,
             "sun": 0.95,
@@ -4548,7 +4550,7 @@
           "name": "land and brace in strong wind",
           "seconds": 12,
           "setup": {
-            "wind": 0.95,
+            "wind": 0.418,
             "gust": 0.5,
             "spread": 8,
             "sun": 0.7
@@ -4563,7 +4565,7 @@
           "name": "do not brace in calm air",
           "seconds": 12,
           "setup": {
-            "wind": 0.05,
+            "wind": 0.022,
             "gust": 0,
             "spread": 8,
             "sun": 0.7
@@ -4578,7 +4580,7 @@
           "name": "flee a blast beside the lantern",
           "seconds": 6,
           "setup": {
-            "wind": 0.1,
+            "wind": 0.044,
             "gust": 0,
             "spread": 8,
             "sun": 0.2
@@ -4600,7 +4602,7 @@
           "name": "leave smoke that drifts over their roost",
           "seconds": 14,
           "setup": {
-            "wind": 0.25,
+            "wind": 0.11,
             "dir": -1,
             "gust": 0,
             "spread": 8,
@@ -4620,7 +4622,7 @@
           "name": "at dusk near the lantern they are drawn to the light",
           "seconds": 8,
           "setup": {
-            "wind": 0.05,
+            "wind": 0.022,
             "gust": 0,
             "spread": 8,
             "sun": 0.05
@@ -4635,7 +4637,7 @@
           "name": "in daylight they are not drawn to the lantern",
           "seconds": 8,
           "setup": {
-            "wind": 0.05,
+            "wind": 0.022,
             "gust": 0,
             "spread": 8,
             "sun": 0.7
@@ -4650,7 +4652,7 @@
           "name": "a blast beside the lantern makes them flee",
           "seconds": 5,
           "setup": {
-            "wind": 0.1,
+            "wind": 0.044,
             "gust": 0,
             "spread": 8,
             "sun": 0.2
@@ -4672,7 +4674,7 @@
           "name": "they settle again once the blast has passed",
           "seconds": 20,
           "setup": {
-            "wind": 0.1,
+            "wind": 0.044,
             "gust": 0,
             "spread": 8,
             "sun": 0.6
@@ -5038,9 +5040,10 @@
           "label": "assumed"
         },
         "flickerHz": {
-          "value": 5,
-          "label": "sample",
-          "note": "SAMPLE ESTIMATE, NOT MEASURED. From the scaling law f = 0.48*sqrt(g/d) at a 0.1 m diameter (4.75 Hz), rounded to 5.0. Replace with a measured value."
+          "value": 2.13,
+          "unit": "Hz",
+          "label": "calculated",
+          "note": "f = 0.48 * sqrt(g / D) with g = 9.81 m/s2 and D = 0.5 m (the agreed fuel bed): 2.13 Hz (Register V013). The law was fitted on pool fires and gas burners 0.2 to 0.4 m; a 0.5 m wood fire is an extrapolation. Replace with a measured flicker of a 0.5 m wood fire."
         },
         "flickerDepth": {
           "value": 0.2,
@@ -5135,7 +5138,7 @@
           "name": "flames lean downwind",
           "seconds": 600,
           "setup": {
-            "wind": 0.6,
+            "wind": 0.264,
             "gust": 0,
             "spread": 8,
             "sun": 0.2
@@ -5150,7 +5153,7 @@
           "name": "throws embers",
           "seconds": 600,
           "setup": {
-            "wind": 0.3,
+            "wind": 0.132,
             "gust": 0,
             "spread": 8,
             "sun": 0.2
@@ -5427,7 +5430,7 @@
           "name": "flames lean downwind",
           "seconds": 4,
           "setup": {
-            "wind": 0.6,
+            "wind": 0.264,
             "gust": 0,
             "spread": 8,
             "sun": 0.2
@@ -5442,7 +5445,7 @@
           "name": "throws embers",
           "seconds": 6,
           "setup": {
-            "wind": 0.3,
+            "wind": 0.132,
             "gust": 0,
             "spread": 8,
             "sun": 0.2
@@ -5534,7 +5537,7 @@
           "setup": {
             "spread": 2.5,
             "sun": 0.1,
-            "wind": 0.1
+            "wind": 0.044
           },
           "measure": "total",
           "expect": {
@@ -5548,7 +5551,7 @@
           "setup": {
             "spread": 8,
             "sun": 0.9,
-            "wind": 0.1
+            "wind": 0.044
           },
           "measure": "total",
           "expect": {
@@ -5562,7 +5565,7 @@
           "setup": {
             "spread": 2.5,
             "sun": 0.1,
-            "wind": 0.1
+            "wind": 0.044
           },
           "measure": "lowFraction",
           "expect": {
@@ -5640,7 +5643,7 @@
           "setup": {
             "spread": 3.5,
             "sun": 0.3,
-            "wind": 0.05
+            "wind": 0.022
           },
           "measure": "nearFraction:pond",
           "expect": {
@@ -5765,7 +5768,7 @@
           "name": "is carried downwind",
           "seconds": 6,
           "setup": {
-            "wind": 0.6,
+            "wind": 0.264,
             "gust": 0,
             "spread": 8,
             "sun": 0.6
@@ -5866,7 +5869,7 @@
           "name": "wind is slower in the sheltered patch behind the rock",
           "seconds": 1,
           "setup": {
-            "wind": 0.5,
+            "wind": 0.22,
             "gust": 0
           },
           "measure": "wakeRatio",
@@ -5879,7 +5882,7 @@
           "name": "wind is faster higher up",
           "seconds": 1,
           "setup": {
-            "wind": 0.5,
+            "wind": 0.22,
             "gust": 0
           },
           "measure": "windAt:300,100",
@@ -6002,7 +6005,7 @@
           "name": "strong gusty wind lifts leaves",
           "seconds": 8,
           "setup": {
-            "wind": 0.9,
+            "wind": 0.396,
             "gust": 0.6,
             "spread": 8,
             "sun": 0.7
@@ -6017,7 +6020,7 @@
           "name": "calm air leaves them resting",
           "seconds": 8,
           "setup": {
-            "wind": 0.05,
+            "wind": 0.022,
             "gust": 0,
             "spread": 8,
             "sun": 0.7
@@ -6032,7 +6035,7 @@
           "name": "wet leaves lift less than dry ones",
           "seconds": 8,
           "setup": {
-            "wind": 0.7,
+            "wind": 0.308,
             "gust": 0.4,
             "spread": 1,
             "sun": 0.05
@@ -6043,7 +6046,7 @@
           },
           "compare": {
             "setup": {
-              "wind": 0.7,
+              "wind": 0.308,
               "gust": 0.4,
               "spread": 8,
               "sun": 0.7
@@ -6054,7 +6057,7 @@
           "name": "burned by embers from a nearby fire",
           "seconds": 25,
           "setup": {
-            "wind": 0.3,
+            "wind": 0.132,
             "gust": 0.2,
             "spread": 8,
             "sun": 0.3
@@ -6609,7 +6612,7 @@
             520
           ],
           "setup": {
-            "wind": 0.6,
+            "wind": 0.264,
             "gust": 0,
             "spread": 8,
             "sun": 0.2
@@ -6631,7 +6634,7 @@
             520
           ],
           "setup": {
-            "wind": 0.6,
+            "wind": 0.264,
             "gust": 0,
             "spread": 8,
             "sun": 0.2,
@@ -6639,7 +6642,7 @@
           },
           "compare": {
             "setup": {
-              "wind": 0.6,
+              "wind": 0.264,
               "gust": 0,
               "spread": 8,
               "sun": 0.2,
@@ -6656,7 +6659,7 @@
           "name": "wind bends branches more than the trunk",
           "seconds": 20,
           "setup": {
-            "wind": 0.6,
+            "wind": 0.264,
             "gust": 0,
             "spread": 8,
             "sun": 0.2
@@ -13979,10 +13982,11 @@
     // ---- Behaviour host: the AetherForge fire script runs here (SAMPLE data) ----
     // Units: runtime world is 1000 x 605 with ground at y = 520 (source: ScriptRuntime.js W, H, GROUND).
     // Mapping to the stage is uniform (same scale on x and y), bottom-aligned to the ground, so flames keep their shape.
-    // Wind: studio wind (-1..1) -> m/s by the studio's own formula (0.836 * (12|w|)^1.5, artistic) -> runtime px/s
-    //       by PX_PER_MS (ASSUMED: 34.8 m/s, the studio's full-scale wind, maps to 220 px/s, the runtime's full-wind value).
+    // Wind (owner decision 10 Dec 2026, Register V035): studio wind (-1..1) -> 0..10 m/s, linear (calm to fresh breeze, Beaufort 0-5).
+    //       Scene scale 50 units per metre (V007), so 1 m/s = 50 units/s (real speed). The runtime's wind control 1 = 10 m/s = 500 units/s.
+    //       The fire and the gusty-wind scene use this one mapping.
     (function () {
-      var RT_W = 1000, RT_H = 605, GROUND_RT = 520, PX_PER_MS = 6.3;
+      var RT_W = 1000, RT_H = 605, GROUND_RT = 520, UNITS_PER_M = 50, WIND_MAX_MS = 10;
       // BASE LOOK (agreed 10 Dec 2026): at the 100% slider settings the fire draws at the look chosen in the screenshot (flame 250%, light 194%).
       var FLAME_BASE = 2.5, LIGHT_BASE = 1.94;
       var panel = document.getElementById('behaviourRack');
@@ -14011,7 +14015,7 @@
       function windU() {
         if (!$a('afWind').checked) return 0;
         var w = Math.max(-1, Math.min(1, state.cgi.wind));
-        return 0.836 * Math.pow(12 * Math.abs(w), 1.5) * (w < 0 ? -1 : 1) * PX_PER_MS;
+        return w * WIND_MAX_MS * UNITS_PER_M;   // units/s; same mapping as the gusty-wind scene (world.ctl.wind = |w|)
       }
       function build() {
         world = new AF.World({ seed: 7 });
@@ -14182,7 +14186,7 @@
           if (cv.id === 'behaviourFire') cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
           draw(cv);
           if (++frames % 15 === 0 && Date.now() >= msgUntil) $a('afFireStatus').textContent =
-            (tree ? 'tree: ' + tree.metric('partsBurning') + ' burning, ' + tree.metric('partsIgnited') + ' of ' + tree.parts.length + ' caught · ' : '') + (cycles ? 'cycle ' + (cycles + 1) + ' · ' : '') + (fire.burnCurve ? 'heat ' + fire.Qkw.toFixed(0) + ' kW · ' + (fire.heskestadValid ? 'flame length ' + fire.flameLengthM.toFixed(2) + ' m · tip/length ' + (fire.tipEma ? (fire.tipEma / fire.flameRenderPx).toFixed(2) : '–') : 'outside flame-length range') + ' · ' + fire.stage + ' · ' : '') + 'parcels ' + fire.p.length + ' · fuel ' + fire.fuel.toFixed(2) + ' · wind ' + windU().toFixed(0) + ' px/s · flicker ' + fire.base.flickerHz + ' Hz (sample)';
+            (tree ? 'tree: ' + tree.metric('partsBurning') + ' burning, ' + tree.metric('partsIgnited') + ' of ' + tree.parts.length + ' caught · ' : '') + (cycles ? 'cycle ' + (cycles + 1) + ' · ' : '') + (fire.burnCurve ? 'heat ' + fire.Qkw.toFixed(0) + ' kW · ' + (fire.heskestadValid ? 'flame length ' + fire.flameLengthM.toFixed(2) + ' m · tip/length ' + (fire.tipEma ? (fire.tipEma / fire.flameRenderPx).toFixed(2) : '–') : 'outside flame-length range') + ' · ' + fire.stage + ' · ' : '') + 'parcels ' + fire.p.length + ' · fuel ' + fire.fuel.toFixed(2) + ' · wind ' + (windU() / UNITS_PER_M).toFixed(1) + ' m/s · flicker ' + fire.base.flickerHz + ' Hz (' + ((fire.script.tendencies.flickerHz || {}).label || 'sample') + ')';
         } catch (err) { $a('afFireStatus').textContent = 'error: ' + err.message; }
       };
 

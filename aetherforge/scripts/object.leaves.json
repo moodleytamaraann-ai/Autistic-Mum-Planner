@@ -107,7 +107,7 @@
       "name": "strong gusty wind lifts leaves",
       "seconds": 8,
       "setup": {
-        "wind": 0.9,
+        "wind": 0.396,
         "gust": 0.6,
         "spread": 8,
         "sun": 0.7
@@ -122,7 +122,7 @@
       "name": "calm air leaves them resting",
       "seconds": 8,
       "setup": {
-        "wind": 0.05,
+        "wind": 0.022,
         "gust": 0,
         "spread": 8,
         "sun": 0.7
@@ -137,7 +137,7 @@
       "name": "wet leaves lift less than dry ones",
       "seconds": 8,
       "setup": {
-        "wind": 0.7,
+        "wind": 0.308,
         "gust": 0.4,
         "spread": 1,
         "sun": 0.05
@@ -148,7 +148,7 @@
       },
       "compare": {
         "setup": {
-          "wind": 0.7,
+          "wind": 0.308,
           "gust": 0.4,
           "spread": 8,
           "sun": 0.7
@@ -159,7 +159,7 @@
       "name": "burned by embers from a nearby fire",
       "seconds": 25,
       "setup": {
-        "wind": 0.3,
+        "wind": 0.132,
         "gust": 0.2,
         "spread": 8,
         "sun": 0.3

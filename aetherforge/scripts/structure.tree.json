@@ -422,7 +422,7 @@
         520
       ],
       "setup": {
-        "wind": 0.6,
+        "wind": 0.264,
         "gust": 0,
         "spread": 8,
         "sun": 0.2
@@ -444,7 +444,7 @@
         520
       ],
       "setup": {
-        "wind": 0.6,
+        "wind": 0.264,
         "gust": 0,
         "spread": 8,
         "sun": 0.2,
@@ -452,7 +452,7 @@
       },
       "compare": {
         "setup": {
-          "wind": 0.6,
+          "wind": 0.264,
           "gust": 0,
           "spread": 8,
           "sun": 0.2,
@@ -469,7 +469,7 @@
       "name": "wind bends branches more than the trunk",
       "seconds": 20,
       "setup": {
-        "wind": 0.6,
+        "wind": 0.264,
         "gust": 0,
         "spread": 8,
         "sun": 0.2

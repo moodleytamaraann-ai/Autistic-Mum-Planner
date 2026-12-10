@@ -13,11 +13,11 @@ let fails = 0; const ok = (c, m, x = '') => { console.log((c ? 'PASS: ' : 'FAIL:
 const seeds = Array.from({ length: 12 }, (_, i) => i + 1);
 const near = seeds.map(s => trial(s, 275, {}, 300));
 ok(near.filter(r => r.baseBeforeTop).length >= 9, 'beside the fire, the trunk base catches before the top in most runs (at least 9 of 12)', near.filter(r => r.baseBeforeTop).length + '/12');
-const far = seeds.map(s => trial(s, 450, { wind: .6 }, 400));
+const far = seeds.map(s => trial(s, 450, { wind: 0.264 }, 400));
 const caught = far.filter(r => r.ignited > 0).length;
 ok(caught >= 2 && caught <= 10, '200 units downwind in strong wind, catching is a chance event (between 2 and 10 of 12 runs)', caught + '/12');
 ok(far.filter(r => r.ignited > 0).every(r => r.leafBeforeTrunk === 1), 'whenever the tree does catch there, the leaves go before the trunk', far.filter(r => r.ignited > 0 && r.leafBeforeTrunk === 1).length + '/' + caught);
-const dw = seeds.map(s => [trial(s, 350, { wind: .6, dir: 1 }, 600).ignited, trial(s, 350, { wind: .6, dir: -1 }, 600).ignited]);
+const dw = seeds.map(s => [trial(s, 350, { wind: 0.264, dir: 1 }, 600).ignited, trial(s, 350, { wind: 0.264, dir: -1 }, 600).ignited]);
 ok(dw.every(([d, u]) => d > u), '100 units away, downwind always burns more than upwind (12 of 12)', dw.filter(([d, u]) => d > u).length + '/12');
 if (fails) { console.log(fails + ' FAILED'); process.exit(1); }
 console.log('tree statistics tests passed');

@@ -248,7 +248,7 @@ export const LIBRARY = [
     "name": "retreats from a blast beside it",
     "seconds": 10,
     "setup": {
-     "wind": 0.05,
+     "wind": 0.022,
      "spread": 8,
      "sun": 0.7
     },
@@ -269,7 +269,7 @@ export const LIBRARY = [
     "name": "heads for the shade of the rock in bright light",
     "seconds": 14,
     "setup": {
-     "wind": 0.05,
+     "wind": 0.022,
      "gust": 0,
      "spread": 8,
      "sun": 0.95,
@@ -637,7 +637,7 @@ export const LIBRARY = [
     "name": "land and brace in strong wind",
     "seconds": 12,
     "setup": {
-     "wind": 0.95,
+     "wind": 0.418,
      "gust": 0.5,
      "spread": 8,
      "sun": 0.7
@@ -652,7 +652,7 @@ export const LIBRARY = [
     "name": "do not brace in calm air",
     "seconds": 12,
     "setup": {
-     "wind": 0.05,
+     "wind": 0.022,
      "gust": 0,
      "spread": 8,
      "sun": 0.7
@@ -667,7 +667,7 @@ export const LIBRARY = [
     "name": "flee a blast beside the lantern",
     "seconds": 6,
     "setup": {
-     "wind": 0.1,
+     "wind": 0.044,
      "gust": 0,
      "spread": 8,
      "sun": 0.2
@@ -689,7 +689,7 @@ export const LIBRARY = [
     "name": "leave smoke that drifts over their roost",
     "seconds": 14,
     "setup": {
-     "wind": 0.25,
+     "wind": 0.11,
      "dir": -1,
      "gust": 0,
      "spread": 8,
@@ -709,7 +709,7 @@ export const LIBRARY = [
     "name": "at dusk near the lantern they are drawn to the light",
     "seconds": 8,
     "setup": {
-     "wind": 0.05,
+     "wind": 0.022,
      "gust": 0,
      "spread": 8,
      "sun": 0.05
@@ -724,7 +724,7 @@ export const LIBRARY = [
     "name": "in daylight they are not drawn to the lantern",
     "seconds": 8,
     "setup": {
-     "wind": 0.05,
+     "wind": 0.022,
      "gust": 0,
      "spread": 8,
      "sun": 0.7
@@ -739,7 +739,7 @@ export const LIBRARY = [
     "name": "a blast beside the lantern makes them flee",
     "seconds": 5,
     "setup": {
-     "wind": 0.1,
+     "wind": 0.044,
      "gust": 0,
      "spread": 8,
      "sun": 0.2
@@ -761,7 +761,7 @@ export const LIBRARY = [
     "name": "they settle again once the blast has passed",
     "seconds": 20,
     "setup": {
-     "wind": 0.1,
+     "wind": 0.044,
      "gust": 0,
      "spread": 8,
      "sun": 0.6
@@ -1225,7 +1225,7 @@ export const LIBRARY = [
     "name": "flames lean downwind",
     "seconds": 600,
     "setup": {
-     "wind": 0.6,
+     "wind": 0.264,
      "gust": 0,
      "spread": 8,
      "sun": 0.2
@@ -1240,7 +1240,7 @@ export const LIBRARY = [
     "name": "throws embers",
     "seconds": 600,
     "setup": {
-     "wind": 0.3,
+     "wind": 0.132,
      "gust": 0,
      "spread": 8,
      "sun": 0.2
@@ -1517,7 +1517,7 @@ export const LIBRARY = [
     "name": "flames lean downwind",
     "seconds": 4,
     "setup": {
-     "wind": 0.6,
+     "wind": 0.264,
      "gust": 0,
      "spread": 8,
      "sun": 0.2
@@ -1532,7 +1532,7 @@ export const LIBRARY = [
     "name": "throws embers",
     "seconds": 6,
     "setup": {
-     "wind": 0.3,
+     "wind": 0.132,
      "gust": 0,
      "spread": 8,
      "sun": 0.2
@@ -1624,7 +1624,7 @@ export const LIBRARY = [
     "setup": {
      "spread": 2.5,
      "sun": 0.1,
-     "wind": 0.1
+     "wind": 0.044
     },
     "measure": "total",
     "expect": {
@@ -1638,7 +1638,7 @@ export const LIBRARY = [
     "setup": {
      "spread": 8,
      "sun": 0.9,
-     "wind": 0.1
+     "wind": 0.044
     },
     "measure": "total",
     "expect": {
@@ -1652,7 +1652,7 @@ export const LIBRARY = [
     "setup": {
      "spread": 2.5,
      "sun": 0.1,
-     "wind": 0.1
+     "wind": 0.044
     },
     "measure": "lowFraction",
     "expect": {
@@ -1730,7 +1730,7 @@ export const LIBRARY = [
     "setup": {
      "spread": 3.5,
      "sun": 0.3,
-     "wind": 0.05
+     "wind": 0.022
     },
     "measure": "nearFraction:pond",
     "expect": {
@@ -1855,7 +1855,7 @@ export const LIBRARY = [
     "name": "is carried downwind",
     "seconds": 6,
     "setup": {
-     "wind": 0.6,
+     "wind": 0.264,
      "gust": 0,
      "spread": 8,
      "sun": 0.6
@@ -1956,7 +1956,7 @@ export const LIBRARY = [
     "name": "wind is slower in the sheltered patch behind the rock",
     "seconds": 1,
     "setup": {
-     "wind": 0.5,
+     "wind": 0.22,
      "gust": 0
     },
     "measure": "wakeRatio",
@@ -1969,7 +1969,7 @@ export const LIBRARY = [
     "name": "wind is faster higher up",
     "seconds": 1,
     "setup": {
-     "wind": 0.5,
+     "wind": 0.22,
      "gust": 0
     },
     "measure": "windAt:300,100",
@@ -2092,7 +2092,7 @@ export const LIBRARY = [
     "name": "strong gusty wind lifts leaves",
     "seconds": 8,
     "setup": {
-     "wind": 0.9,
+     "wind": 0.396,
      "gust": 0.6,
      "spread": 8,
      "sun": 0.7
@@ -2107,7 +2107,7 @@ export const LIBRARY = [
     "name": "calm air leaves them resting",
     "seconds": 8,
     "setup": {
-     "wind": 0.05,
+     "wind": 0.022,
      "gust": 0,
      "spread": 8,
      "sun": 0.7
@@ -2122,7 +2122,7 @@ export const LIBRARY = [
     "name": "wet leaves lift less than dry ones",
     "seconds": 8,
     "setup": {
-     "wind": 0.7,
+     "wind": 0.308,
      "gust": 0.4,
      "spread": 1,
      "sun": 0.05
@@ -2133,7 +2133,7 @@ export const LIBRARY = [
     },
     "compare": {
      "setup": {
-      "wind": 0.7,
+      "wind": 0.308,
       "gust": 0.4,
       "spread": 8,
       "sun": 0.7
@@ -2144,7 +2144,7 @@ export const LIBRARY = [
     "name": "burned by embers from a nearby fire",
     "seconds": 25,
     "setup": {
-     "wind": 0.3,
+     "wind": 0.132,
      "gust": 0.2,
      "spread": 8,
      "sun": 0.3
@@ -2699,7 +2699,7 @@ export const LIBRARY = [
      520
     ],
     "setup": {
-     "wind": 0.6,
+     "wind": 0.264,
      "gust": 0,
      "spread": 8,
      "sun": 0.2
@@ -2721,7 +2721,7 @@ export const LIBRARY = [
      520
     ],
     "setup": {
-     "wind": 0.6,
+     "wind": 0.264,
      "gust": 0,
      "spread": 8,
      "sun": 0.2,
@@ -2729,7 +2729,7 @@ export const LIBRARY = [
     },
     "compare": {
      "setup": {
-      "wind": 0.6,
+      "wind": 0.264,
       "gust": 0,
       "spread": 8,
       "sun": 0.2,
@@ -2746,7 +2746,7 @@ export const LIBRARY = [
     "name": "wind bends branches more than the trunk",
     "seconds": 20,
     "setup": {
-     "wind": 0.6,
+     "wind": 0.264,
      "gust": 0,
      "spread": 8,
      "sun": 0.2
