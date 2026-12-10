@@ -231,15 +231,31 @@ class VolumeEngine {
 }
 
 // ---------- object engine: bodies pushed by forces ----------
+// Named object constants for bodies with states. Labels: ASSUMED; ARTISTIC.
+const OBJECT_CONST = {
+  heatReach: 2.5,           // ASSUMED: a burning body's heat reaches this many body sizes
+  smokePaint: .03,          // ARTISTIC: converts a state's smoke output to a paint value
+};
 class ObjectEngine {
   constructor(script, world, rng) { this.script = script; this.world = world; this.rng = rng; this.base = tendencyBase(script); const s = script.setup, [a, b] = s.area || [60, 940];
-    this.bodies = Array.from({ length: s.count }, (_, n) => ({ id: n, x: a + rng() * (b - a), y: GROUND - 2, vx: 0, vy: 0, ang: rng() * 6.28, spin: 0, ground: true, ph: rng() * 6.28 })); }
+    this.bodies = Array.from({ length: s.count }, (_, n) => ({ id: n, x: a + rng() * (b - a), y: GROUND - 2, vx: 0, vy: 0, ang: rng() * 6.28, spin: 0, ground: true, ph: rng() * 6.28 }));
+    // optional states (standard 1.1), one per body; without states the original burn logic is used
+    if (script.states) for (const o of this.bodies) o.fsm = { state: script.initialState, tIn: 0, holds: [] }; }
   step(dt) {
-    const T = this.base, w = this.world, R = this.rng;
+    const T = this.base, w = this.world, R = this.rng, S = this.script.states;
+    if (S) {   // 1. every body decides its next state from the CURRENT states of all bodies, then all apply together
+      const burning = this.bodies.filter(o => S[o.fsm.state].writes && S[o.fsm.state].writes.heat);
+      const next = this.bodies.map(o => {
+        const sense = n => { if (n !== 'heat') return senseAt(w, o.x, o.y, n); let h = senseAt(w, o.x, o.y, 'heat'); for (const q of burning) { if (q === o) continue; const Rr = Math.max(CELL, T.size * OBJECT_CONST.heatReach), d2 = (o.x - q.x) ** 2 + (o.y - q.y) ** 2; h = Math.max(h, S[q.fsm.state].writes.heat * Math.exp(-d2 / (Rr * Rr))); } return clamp(h); };
+        return stateNext(o.fsm, this.script.transitions || [], dt, { sense, prop: k => applyReactions(this.script, T, k, sense) });
+      });
+      this.bodies.forEach((o, i) => { if (stateApply(o.fsm, next[i]) && S[o.fsm.state].terminal) o.burnt = true; });
+      for (const o of this.bodies) { const wr = S[o.fsm.state].writes; if (!wr) continue; if (wr.heat) paint(w, 'heat', o.x, o.y, wr.heat, Math.max(CELL, T.size * OBJECT_CONST.heatReach)); if (wr.smoke) paint(w, 'smoke', o.x, o.y, OBJECT_CONST.smokePaint * wr.smoke, T.size, true); }
+    }
     for (const o of this.bodies) {
-      if (o.burnt) continue;
+      if (S ? S[o.fsm.state].immobile : o.burnt) continue;
       const sense = n => senseAt(w, o.x, o.y, n), eff = k => applyReactions(this.script, T, k, sense);
-      { const hot = senseAt(w, o.x, o.y, 'heat'); o.burn = hot > eff('ignitionHeat') ? (o.burn || 0) + dt : Math.max(0, (o.burn || 0) - dt * .5); if (o.burn >= eff('burnTime')) { o.burnt = true; w.addLog(this.script.name, 'a body burned away'); continue; } }
+      if (!S) { const hot = senseAt(w, o.x, o.y, 'heat'); o.burn = hot > eff('ignitionHeat') ? (o.burn || 0) + dt : Math.max(0, (o.burn || 0) - dt * .5); if (o.burn >= eff('burnTime')) { o.burnt = true; w.addLog(this.script.name, 'a body burned away'); continue; } }
       const [u, v] = w.wind(o.x, o.y - T.size * .5), rel = Math.hypot(u - o.vx, v - o.vy);
       if (o.ground) {
         if (rel > eff('liftThreshold')) { o.ground = false; o.vy = -(rel - eff('liftThreshold')) * .6 - 20 * R(); o.vx += u * .3; }
@@ -260,7 +276,7 @@ class ObjectEngine {
   }
   publicState() { return { bodies: this.bodies, tendencies: this.base }; }
   hashInto(mix) { for (const o of this.bodies) { mix(o.x); mix(o.y); } }
-  metric(name) { const b = this.bodies; if (name === 'airborne') return this.peakAir || 0; if (name === 'burnt') return b.filter(o => o.burnt).length; if (name === 'meanHeight') return b.reduce((a, o) => a + GROUND - o.y, 0) / b.length; if (name === 'meanX') return b.reduce((a, o) => a + o.x, 0) / b.length; }
+  metric(name, arg) { const b = this.bodies; if (name === 'inState') return b.filter(o => o.fsm && o.fsm.state === arg).length; if (name === 'airborne') return this.peakAir || 0; if (name === 'burnt') return b.filter(o => o.burnt).length; if (name === 'meanHeight') return b.reduce((a, o) => a + GROUND - o.y, 0) / b.length; if (name === 'meanX') return b.reduce((a, o) => a + o.x, 0) / b.length; }
   inspect() { return { bodies: this.bodies.length, airborne: this.metric('airborne') }; }
 }
 
@@ -269,10 +285,11 @@ class ObjectEngine {
 function stateCond(c, ctx, carrier) {
   if (c.any) return c.any.some(x => stateCond(x, ctx, carrier));
   if (c.all) return c.all.every(x => stateCond(x, ctx, carrier));
-  if (c.elapsedInState) { const e = c.elapsedInState; return carrier.tIn >= (Object.prototype.hasOwnProperty.call(e, 'atLeast') ? e.atLeast : ctx.prop(e.atLeastMaterial)); }
+  if (c.elapsedInState) { const e = c.elapsedInState; return carrier.tIn >= (Object.prototype.hasOwnProperty.call(e, 'atLeast') ? e.atLeast : ctx.prop(e.atLeastMaterial ?? e.atLeastProperty)); }
   const x = ctx.sense(c.sense), has = k => Object.prototype.hasOwnProperty.call(c, k);
   if (has('above')) return x > c.above; if (has('below')) return x < c.below;
-  if (has('aboveMaterial')) return x > ctx.prop(c.aboveMaterial); return x < ctx.prop(c.belowMaterial);
+  if (has('aboveMaterial')) return x > ctx.prop(c.aboveMaterial); if (has('belowMaterial')) return x < ctx.prop(c.belowMaterial);
+  if (has('aboveProperty')) return x > ctx.prop(c.aboveProperty); return x < ctx.prop(c.belowProperty);
 }
 // Advances time in state, updates the hold timers and returns the state to move to (or null). Does not apply it.
 function stateNext(carrier, transitions, dt, ctx) {

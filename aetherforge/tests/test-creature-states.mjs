@@ -10,7 +10,7 @@ const gecko = L('creature.gecko'), gusty = L('force.gusty-wind'), fire = L('elem
 // validator
 ok(validateScript(gecko).valid, 'the gecko with states is valid', validateScript(gecko).errors.join(' | '));
 const bad = (name, script, edit, want) => { const s = clone(script); edit(s); const r = validateScript(s); ok(!r.valid && r.errors.some(e => want.test(e)), 'rejected: ' + name, r.valid ? 'was accepted' : (r.errors.find(e => want.test(e)) || r.errors[0])); };
-bad('states on a fire', fire, s => { s.states = { a: {} }; s.initialState = 'a'; s.transitions = []; }, /structures and creatures so far/);
+bad('states on a fire', fire, s => { s.states = { a: {} }; s.initialState = 'a'; s.transitions = []; }, /supported on structures, creatures and objects so far/);
 bad('a creature with states on version 1.0', gecko, s => { s.version = '1.0'; }, /creature with states needs "version": "1.1"/);
 bad('a creature state that writes heat', gecko, s => { s.states.scorched.writes = { heat: .2 }; }, /cannot write or spawn yet/);
 bad('a creature condition on a material', gecko, s => { s.transitions[0].when = { sense: 'heat', aboveMaterial: 'ignitionHeat' }; }, /needs materials, which only structures have/);

@@ -133,12 +133,12 @@ export const TYPES = {
 };
 // object 'airborne' = the most bodies in the air at the same time during the run
 // Structure measures take arguments: partsInState:<part>:<state>, partsIgnited (parts that have ever smouldered or flamed), ignitedBefore:<partA>:<partB>, baseBeforeTop:<part> (1 if the lowest part of that kind ignited before the highest), baseIgnited:<part> (1 if the lowest part of that kind has ignited), swayRatio:<partA>:<partB>.
-export const STRUCTURE_STATE_KEYS = ['writes', 'spawns', 'look', 'terminal'];
+export const STRUCTURE_STATE_KEYS = ['writes', 'spawns', 'look', 'terminal', 'immobile'];   // immobile: objects only, the body no longer moves
 export const STRUCTURE_PROPS = ['moistureContent', 'ignitionHeat', 'burnTime', 'ashTime', 'charRate', 'stiffness'];   // ashTime: seconds a charred part stays charred before it turns to ash (very large = it stays charred)
 export const STRUCTURE_LIMIT = 200;
 export const METRICS = {
   structure: ['partsInState', 'partsBurning', 'partsIgnited', 'ignitedBefore', 'baseBeforeTop', 'baseIgnited', 'swayRatio'],
-  particles: ['meanHeight', 'meanX', 'count'], volume: ['total', 'lowFraction', 'nearFraction'], object: ['airborne', 'meanHeight', 'meanX', 'burnt'],
+  particles: ['meanHeight', 'meanX', 'count'], volume: ['total', 'lowFraction', 'nearFraction'], object: ['airborne', 'meanHeight', 'meanX', 'burnt', 'inState'],
   fire: ['fuel', 'flameHeight', 'embers', 'leanX', 'flameLengthM', 'flameRenderPx', 'flameTipPx', 'flameTipRatio', 'heatReleaseKW', 'massLossRateNow', 'heskestadValid'],
   creature: ['everChose', 'chosenNow', 'finalDistanceTo', 'inState', 'everInState'], force: ['windAt', 'wakeRatio']
 };
@@ -152,7 +152,9 @@ function validateStateMachine(s, E, Wn, mats) {
   if (!stateNames.length) E(isStruct ? 'A structure needs "states".' : '"states" is empty.');
   stateNames.forEach(n => { const d = states[n] || {};
     for (const k of Object.keys(d)) if (!STRUCTURE_STATE_KEYS.includes(k)) E(`State "${n}": unknown field "${k}". Use: ${STRUCTURE_STATE_KEYS.join(', ')}.`);
-    if (!isStruct && (d.writes || d.spawns)) E(`State "${n}": creature states cannot write or spawn yet. Only "look" and "terminal".`);
+    if (s.type === 'creature' && (d.writes || d.spawns)) E(`State "${n}": creature states cannot write or spawn yet. Only "look" and "terminal".`);
+    if (d.immobile !== undefined && s.type !== 'object') E(`State "${n}": "immobile" is only for objects.`);
+    if (s.type === 'object' && d.spawns) E(`State "${n}": object states cannot spawn yet.`);
     for (const k of Object.keys(d.writes || {})) { if (!ident(k)) E(`State "${n}": writes "${k}" is not a valid channel name.`); else if (!(s.writes || []).includes(k)) E(`State "${n}" writes "${k}" but it is not in the script's "writes" list.`); if (!isNum(d.writes[k]) || d.writes[k] < 0 || d.writes[k] > 1) E(`State "${n}": writes "${k}" must be a number from 0 to 1.`); }
     if (d.spawns && d.spawns.embers) { const e = d.spawns.embers; if (!isNum(e.rate) || e.rate < 0 || e.rate > 20) E(`State "${n}": embers rate must be from 0 to 20 per second.`); if (!LABELS.includes(e.label)) E(`State "${n}": embers need an evidence "label".`); } });
   if (!(s.initialState in states)) E('"initialState" must name a defined state.');
@@ -161,12 +163,15 @@ function validateStateMachine(s, E, Wn, mats) {
   const checkCond = (c, where) => {
     if (!c || typeof c !== 'object') { condErrs.push(`${where}: a condition must be an object.`); return; }
     if (c.any || c.all) { const arr = c.any || c.all; if (!Array.isArray(arr) || !arr.length) condErrs.push(`${where}: "any"/"all" needs a list.`); else arr.forEach(x => checkCond(x, where)); return; }
-    if (c.elapsedInState) { const e = c.elapsedInState; if (!(isNum(e.atLeast) ^ (typeof e.atLeastMaterial === 'string'))) condErrs.push(`${where}: elapsedInState needs exactly one of "atLeast" (seconds) or "atLeastMaterial".`);
+    const objProp = k => s.type === 'object' && k in TYPES.object.tendencies;
+    if (c.elapsedInState) { const e = c.elapsedInState; if ([isNum(e.atLeast), typeof e.atLeastMaterial === 'string', typeof e.atLeastProperty === 'string'].filter(Boolean).length !== 1) condErrs.push(`${where}: elapsedInState needs exactly one of "atLeast" (seconds), "atLeastMaterial" or "atLeastProperty".`);
+      if (typeof e.atLeastProperty === 'string' && !objProp(e.atLeastProperty)) condErrs.push(`${where}: "atLeastProperty" must name one of the object's tendencies (objects only).`);
       if (typeof e.atLeastMaterial === 'string') { if (!mats) condErrs.push(`${where}: "atLeastMaterial" needs materials, which only structures have.`); else if (!STRUCTURE_PROPS.includes(e.atLeastMaterial)) condErrs.push(`${where}: "${e.atLeastMaterial}" is not a material property.`); else for (const [mn, m] of Object.entries(mats)) if (!(e.atLeastMaterial in (m || {}))) condErrs.push(`${where}: material "${mn}" does not define "${e.atLeastMaterial}".`); }
       return; }
     if (!c.sense || !senseAllowed(c.sense)) { condErrs.push(`${where}: "${c.sense}" is not in the script's senses list.`); return; }
-    const lim = [isNum(c.above), isNum(c.below), typeof c.aboveMaterial === 'string', typeof c.belowMaterial === 'string'].filter(Boolean).length;
-    if (lim !== 1) condErrs.push(`${where}: give exactly one of above, below, aboveMaterial or belowMaterial.`);
+    const lim = [isNum(c.above), isNum(c.below), typeof c.aboveMaterial === 'string', typeof c.belowMaterial === 'string', typeof c.aboveProperty === 'string', typeof c.belowProperty === 'string'].filter(Boolean).length;
+    if (lim !== 1) condErrs.push(`${where}: give exactly one of above, below, aboveMaterial, belowMaterial, aboveProperty or belowProperty.`);
+    for (const k of ['aboveProperty', 'belowProperty']) if (typeof c[k] === 'string' && !objProp(c[k])) condErrs.push(`${where}: "${k}" must name one of the object's tendencies (objects only).`);
     for (const k of ['aboveMaterial', 'belowMaterial']) if (typeof c[k] === 'string') { if (!mats) { condErrs.push(`${where}: "${k}" needs materials, which only structures have.`); continue; } if (!STRUCTURE_PROPS.includes(c[k])) condErrs.push(`${where}: "${c[k]}" is not a material property. Use: ${STRUCTURE_PROPS.join(', ')}.`); for (const [mn, m] of Object.entries(mats)) if (!(c[k] in (m || {}))) condErrs.push(`${where}: material "${mn}" does not define "${c[k]}".`); }
   };
   trs.forEach((t, i) => {
@@ -254,8 +259,8 @@ export function validateScript(s, { channels = [] } = {}) {
 
   // states on other types: creatures may carry them (per individual); the other types not yet
   if (s.type !== 'structure' && (s.states || s.transitions || s.initialState)) {
-    if (s.type !== 'creature') E('States are supported on structures and creatures so far.');
-    else { if (s.version !== '1.1') E('A creature with states needs "version": "1.1".'); validateStateMachine(s, E, Wn, null); }
+    if (s.type !== 'creature' && s.type !== 'object') E('States are supported on structures, creatures and objects so far.');
+    else { if (s.version !== '1.1') E(`A${s.type === 'object' ? 'n object' : ' creature'} with states needs "version": "1.1".`); validateStateMachine(s, E, Wn, null); }
   }
   // tendencies with evidence
   const td = s.tendencies || {};

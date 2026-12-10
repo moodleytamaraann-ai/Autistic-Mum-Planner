@@ -1,12 +1,12 @@
 {
   "schema": "aetherforge.script",
-  "version": "1.0",
+  "version": "1.1",
   "id": "object.leaves",
   "name": "Fallen leaves",
   "revision": 1,
   "status": "draft",
   "type": "object",
-  "description": "Light leaves lying on the ground. Gusts lift and tumble them, they flutter down and slide to rest, and wet leaves stick to the ground.",
+  "description": "Light leaves lying on the ground. Gusts lift and tumble them, they flutter down and slide to rest, and wet leaves stick to the ground. States (standard 1.1): dry, wet, smouldering, flaming, ash. Wet leaves do not catch; flaming leaves give off heat, so fire spreads leaf to leaf; ash stays where it fell. All rules ASSUMED.",
   "author": "AetherForge",
   "created": "2026-12-09",
   "setup": {
@@ -21,9 +21,13 @@
     "humidity",
     "ground",
     "disturbance",
-    "heat"
+    "heat",
+    "wetness"
   ],
-  "writes": [],
+  "writes": [
+    "heat",
+    "smoke"
+  ],
   "tendencies": {
     "size": {
       "value": 9,
@@ -173,5 +177,116 @@
   "look": {
     "draw": "leaf",
     "colour": "#c98a3a"
-  }
+  },
+  "states": {
+    "dry": {},
+    "wet": {
+      "look": {
+        "colour": "#5a4a2a",
+        "note": "artistic"
+      }
+    },
+    "smouldering": {
+      "writes": {
+        "heat": 0.3,
+        "smoke": 0.5
+      },
+      "look": {
+        "glow": "#c8501e",
+        "note": "artistic"
+      }
+    },
+    "flaming": {
+      "writes": {
+        "heat": 0.8,
+        "smoke": 0.3
+      },
+      "look": {
+        "flame": true
+      }
+    },
+    "ash": {
+      "terminal": true,
+      "immobile": true,
+      "look": {
+        "colour": "#6a6a6a",
+        "note": "artistic"
+      }
+    }
+  },
+  "initialState": "dry",
+  "transitions": [
+    {
+      "from": "dry",
+      "to": "wet",
+      "when": {
+        "sense": "wetness",
+        "above": 0.5,
+        "for": 2
+      },
+      "label": "assumed",
+      "note": "soaked by rain or spray"
+    },
+    {
+      "from": "wet",
+      "to": "dry",
+      "when": {
+        "sense": "wetness",
+        "below": 0.1,
+        "for": 60
+      },
+      "label": "assumed",
+      "note": "dries after a minute without wetness"
+    },
+    {
+      "from": "dry",
+      "to": "smouldering",
+      "when": {
+        "sense": "heat",
+        "aboveProperty": "ignitionHeat",
+        "for": 0.4
+      },
+      "label": "assumed"
+    },
+    {
+      "from": "smouldering",
+      "to": "dry",
+      "when": {
+        "sense": "heat",
+        "below": 0.05,
+        "for": 3
+      },
+      "label": "assumed",
+      "note": "goes out if the heat goes away early"
+    },
+    {
+      "from": "smouldering",
+      "to": "flaming",
+      "when": {
+        "all": [
+          {
+            "elapsedInState": {
+              "atLeast": 0.8
+            }
+          },
+          {
+            "sense": "heat",
+            "aboveProperty": "ignitionHeat"
+          }
+        ]
+      },
+      "label": "assumed"
+    },
+    {
+      "from": "flaming",
+      "to": "ash",
+      "when": {
+        "elapsedInState": {
+          "atLeastProperty": "burnTime"
+        }
+      },
+      "label": "assumed",
+      "note": "flames for burnTime, then ash that no longer moves"
+    }
+  ]
 }
