@@ -370,6 +370,9 @@ class StructureEngine {
     const a = String(arg || '').split(':');
     if (name === 'partsInState') return this.parts.filter(p => p.id === a[0] && p.state === a[1]).length;
     if (name === 'partsBurning') return this.parts.filter(p => p.state === 'flaming' || p.state === 'smouldering').length;
+    if (name === 'partsIgnited') return this.parts.filter(p => p.ignitedAt !== null).length;
+    if (name === 'baseIgnited') { const l = this.parts.filter(p => p.id === a[0]); if (!l.length) return 0; return l.reduce((u, p) => p.y > u.y ? p : u).ignitedAt !== null ? 1 : 0; }
+    if (name === 'baseBeforeTop') { const l = this.parts.filter(p => p.id === a[0]); if (l.length < 2) return 0; const lo = l.reduce((u, p) => p.y > u.y ? p : u), hi = l.reduce((u, p) => p.y < u.y ? p : u); return lo.ignitedAt !== null && (hi.ignitedAt === null || lo.ignitedAt < hi.ignitedAt) ? 1 : 0; }
     if (name === 'ignitedBefore') { const first = id => { const t = this.parts.filter(p => p.id === id && p.ignitedAt !== null).map(p => p.ignitedAt); return t.length ? Math.min(...t) : Infinity; }; const x = first(a[0]), y = first(a[1]); return x < y ? 1 : 0; }
     if (name === 'swayRatio') { const m = id => { const l = this.parts.filter(p => p.id === id); return l.length ? l.reduce((u, p) => u + p.sway, 0) / l.length : 0; }; const d = m(a[1]); return d > 0 ? m(a[0]) / d : 0; }
   }

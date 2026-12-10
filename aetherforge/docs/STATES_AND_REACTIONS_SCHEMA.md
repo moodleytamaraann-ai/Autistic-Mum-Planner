@@ -74,3 +74,25 @@ After the tree, the gecko gets states through the same fields. For example `calm
 - **`==` added** as a test operator, for exact counts.
 - **Step order.** The world steps force, particles, fire, structure, volume, object, creature. Structures therefore read this step's fire heat.
 - **Existing behaviour is unchanged.** `tests/test-scenarios.mjs` reproduces five recorded multi-entity scenarios exactly.
+
+## 10. Step 3: the tree (`scripts/structure.tree.json`)
+
+55 parts: 4 trunk segments (bark), 9 branches (limb), 24 twigs, 18 leaf clusters. Every value is ASSUMED or ARTISTIC. Added `ashTime` per material, so a charred trunk stays charred while leaves turn to ash.
+
+**Built-in tests** (hold on every seed tried: 3, 5, 7, 11, 13, 21):
+- beside the fire, the base of the trunk has caught within 200 s
+- beside the fire, nearly every part catches (50 or more of 55)
+- a burnt trunk is charred and stays charred
+- a tree 345 units from the fire is untouched within 10 minutes, even in strong wind
+- 100 units away, downwind embers and wind light the tree; upwind they do not
+- wind bends branches more than the trunk
+
+**Statistical behaviour** (`tests/test-tree-statistics.mjs`, 12 seeds), observed 10 Dec 2026:
+- the trunk base catches before the top in 11 of 12 runs (a strong tendency, not a rule)
+- 200 units downwind in strong wind, the tree catches in 6 of 12 runs, all or nothing (52 to 53 parts, or none): ember ignition at that distance is a chance event
+- whenever it does catch there, the leaves go before the trunk (6 of 6): embers reach the canopy while the trunk base is out of heat reach
+- 100 units away, downwind burns more than upwind in 12 of 12 runs
+
+Single-seed tests of the two order claims were removed because they failed on some seeds. A claim that holds only in most runs is a frequency, not a rule.
+
+**Live scene:** the tree appears in the element mixer (on/off, no amount slider), the inspector shows its materials, parts and states, and it is drawn by state with wind sway as a render offset.

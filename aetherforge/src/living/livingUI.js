@@ -115,8 +115,8 @@ if (root) {
   // ---- element mixer ----
   function renderMixer() {
     const box = $('lvMixer'); if (!box) return;
-    const rows = world.instances.filter(i => ['force', 'particles', 'fire', 'volume'].includes(i.script.type));
-    box.innerHTML = rows.length ? rows.map(i => { const id = i.script.id, v = Math.round((i.mix ?? 1) * 100); return `<div class="lv-strip"><div><b>${i.script.name}</b> <span class="lv-tag">${i.script.type}</span></div><label class="tiny" style="display:flex;gap:6px;align-items:center;color:var(--muted)"><input type="checkbox" data-mix-on="${id}" ${i.enabled ? 'checked' : ''}> on</label><input type="range" min="0" max="150" value="${v}" data-mix="${id}"><output class="tiny" style="grid-column:1/3;color:var(--cyan)">${v}%</output>${i.script.type === 'fire' ? `<label class="tiny" style="grid-column:1/3;color:var(--muted)">Flame size <span data-fsize-out="${id}" style="color:var(--cyan)">${Math.round((i.flameScale ?? 1) * 100)}%</span></label><input type="range" min="50" max="250" value="${Math.round((i.flameScale ?? 1) * 100)}" data-fsize="${id}">` : ''}</div>`; }).join('') : '<div class="tiny" style="color:var(--muted)">No elements are running. Switch one on in Scripts in this world.</div>';
+    const rows = world.instances.filter(i => ['force', 'particles', 'fire', 'volume', 'structure'].includes(i.script.type));
+    box.innerHTML = rows.length ? rows.map(i => { const id = i.script.id, v = Math.round((i.mix ?? 1) * 100); return `<div class="lv-strip"><div><b>${i.script.name}</b> <span class="lv-tag">${i.script.type}</span></div><label class="tiny" style="display:flex;gap:6px;align-items:center;color:var(--muted)"><input type="checkbox" data-mix-on="${id}" ${i.enabled ? 'checked' : ''}> on</label>${i.script.type === 'structure' ? '' : `<input type="range" min="0" max="150" value="${v}" data-mix="${id}"><output class="tiny" style="grid-column:1/3;color:var(--cyan)">${v}%</output>`}${i.script.type === 'fire' ? `<label class="tiny" style="grid-column:1/3;color:var(--muted)">Flame size <span data-fsize-out="${id}" style="color:var(--cyan)">${Math.round((i.flameScale ?? 1) * 100)}%</span></label><input type="range" min="50" max="250" value="${Math.round((i.flameScale ?? 1) * 100)}" data-fsize="${id}">` : ''}</div>`; }).join('') : '<div class="tiny" style="color:var(--muted)">No elements are running. Switch one on in Scripts in this world.</div>';
     box.querySelectorAll('[data-fsize]').forEach(r => r.oninput = () => { const inst = world.get(r.dataset.fsize); if (inst) inst.flameScale = r.value / 100; sizes.set(r.dataset.fsize, r.value / 100); box.querySelector(`[data-fsize-out="${r.dataset.fsize}"]`).textContent = r.value + '%'; });
     box.querySelectorAll('[data-mix]').forEach(r => r.oninput = () => { const inst = world.get(r.dataset.mix); if (inst) inst.mix = r.value / 100; mixes.set(r.dataset.mix, r.value / 100); r.nextElementSibling.textContent = r.value + '%'; });
     box.querySelectorAll('[data-mix-on]').forEach(c => c.onchange = () => { const inst = world.get(c.dataset.mixOn); if (inst) inst.enabled = c.checked; enabled.set(c.dataset.mixOn, c.checked); renderScripts(); });
@@ -229,6 +229,7 @@ if (root) {
     h += `<div class="lv-h">${s.name} · ${s.type} · rev ${s.revision} · ${s.status}</div><div class="tiny" style="color:#91a8b3">${s.description || ''}</div>`;
     h += `<div class="tiny" style="margin-top:4px">engine: ${def.meaning}</div><div class="tiny">senses: ${s.senses.join(', ')} · writes: ${s.writes.join(', ') || 'nothing'}</div>`;
     h += '<div class="lv-h">Tendencies</div><table class="lv-table">' + Object.entries(def.tendencies).map(([k, d]) => { const t = (s.tendencies || {})[k]; return `<tr><td><b>${k}</b><br>${t ? tag(t.label) : '<span class="lv-tag">default</span>'}</td><td>${t ? t.value : d.default}${d.unit ? ' ' + d.unit : ''}</td><td style="color:#91a8b3">${(t && t.note) || d.meaning}</td></tr>`; }).join('') + '</table>';
+    if (s.type === 'structure') h += '<div class="lv-h">Materials (value · label)</div><table class="lv-table">' + Object.entries(s.materials).map(([mn, m]) => `<tr><td colspan="3"><b>${mn}</b></td></tr>` + Object.entries(m).map(([k, p]) => `<tr><td>${k}</td><td>${p.value}${p.unit ? ' ' + p.unit : ''}</td><td>${tag(p.label)}</td></tr>`).join('')).join('') + '</table><div class="lv-h">Parts</div>' + s.parts.map(p => `<div class="tiny">${p.count} × <b>${p.id}</b> (${p.kind}, ${p.material})${p.attachedTo ? ' on ' + p.attachedTo : ''}</div>`).join('') + '<div class="lv-h">States</div><div class="tiny">' + Object.keys(s.states).join(' → ') + '</div>';
     if ((s.reactions || []).length) h += '<div class="lv-h">Reactions</div>' + s.reactions.map(r => `<div class="tiny">when <b>${r.when.sense}</b> ${r.when.above !== undefined ? '> ' + r.when.above : '< ' + r.when.below} → ${r.change.tendency} ${r.change.times !== undefined ? '× ' + r.change.times : '+ ' + r.change.plus} ${tag(r.label)} <span style="color:#91a8b3">${r.note || ''}</span></div>`).join('');
     if (s.type === 'creature') h += '<div class="lv-h">Behaviours (score = base + terms)</div>' + s.behaviours.map(b => `<div class="tiny"><b>${b.label}</b> = ${b.base} ${(b.terms || []).map(t => `${t.weight >= 0 ? '+' : '−'} ${Math.abs(t.weight)}×${t.invert ? '(1−' : ''}${(t.inputs || [t.input]).join('×')}${t.invert ? ')' : ''}${t.above !== undefined ? ' above ' + t.above : ''}`).join(' ')} → ${b.move.mode}${b.move.target ? ' ' + b.move.target : ''}</div>`).join('');
     const tr = testResults.get(sid);
@@ -272,6 +273,7 @@ if (root) {
       else if (inst.script.type === 'particles') for (const p of inst.p) { const a = clamp(1 - p.age / inst.base.life) * .22, r = p.size + p.age * inst.base.growth; const sg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r); sg.addColorStop(0, `rgba(${lerp(col[0] * .8, 150, p.th) | 0},${lerp(col[1] * .8, 125, p.th) | 0},${lerp(col[2] * .8, 100, p.th) | 0},${a * 1.6})`); sg.addColorStop(1, `rgba(${col[0]},${col[1]},${col[2]},0)`); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.3); ctx.fill(); }
       else if (inst.script.type === 'object') for (const o of inst.bodies) if (!o.burnt) drawBody(o, inst.base.size, o.burn > 0 ? [224, 118, 58] : col, look.draw);
       else if (inst.script.type === 'fire') drawFire(inst);
+      else if (inst.script.type === 'structure') drawStructure(inst);
       else if (inst.script.type === 'creature') for (const ind of inst.individuals) look.draw === 'gecko' ? drawGecko(ind, col, inst.scale || 1) : look.draw === 'moth' ? drawMoth(ind, col, inst.scale || 1) : drawDot(ind, col, inst.scale || 1);
     }
     const drawPath = (P, sel) => { if (!P || P.points.length < 2) return; ctx.save(); ctx.strokeStyle = sel ? 'rgba(125,211,252,.9)' : 'rgba(125,211,252,.4)'; ctx.lineWidth = sel ? 2.2 : 1.4; ctx.setLineDash([7, 6]); ctx.beginPath(); P.points.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); if (P.loop) ctx.closePath(); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = ctx.strokeStyle; const nx = P.points[P.i]; if (nx) { ctx.beginPath(); ctx.arc(nx[0], nx[1], 4, 0, 6.3); ctx.fill(); } ctx.restore(); };
@@ -280,6 +282,27 @@ if (root) {
     { const t = pick && world.pathTarget(pick); if (t) { const p = t.individuals ? null : (t.src || null); const x = t.x ?? p?.x, y = t.y ?? p?.y; if (x !== undefined) { ctx.save(); ctx.strokeStyle = 'rgba(125,211,252,.95)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(x, y, 22, 0, 6.3); ctx.stroke(); ctx.restore(); } } }
     for (const b of world.blasts) { const age = world.t - b.t0; ctx.strokeStyle = `rgba(255,236,190,${Math.exp(-age / 1.2) * .7})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b.x, b.y, 320 * age, 0, 6.3); ctx.stroke(); }
     if (arrows) { ctx.strokeStyle = 'rgba(160,220,235,.55)'; ctx.fillStyle = 'rgba(160,220,235,.55)'; ctx.lineWidth = 1.2; for (let y = 60; y < GROUND; y += 70) for (let x = 40; x < W; x += 80) { const [u, v] = world.wind(x, y), m = Math.hypot(u, v); if (m < 4) continue; const k = Math.min(30, m * .25) / m; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + u * k, y + v * k); ctx.stroke(); ctx.beginPath(); ctx.arc(x + u * k, y + v * k, 2.2, 0, 6.3); ctx.fill(); } }
+  }
+  // structures: parts drawn by state (the look hints are artistic; they never change the simulation). Wind sway is a render offset.
+  function drawStructure(inst) {
+    const S = inst.script.states, t = world.t, P = inst.parts;
+    const sway = p => Math.sin(t * 2.2 + p.n * 1.7) * 7 * p.sway;
+    const colourOf = (p) => { const st = p.state, look = (S[st] && S[st].look) || {}; if (st === 'intact') return p.kind === 'leafCluster' ? '#4a7a3a' : '#6b4a2a'; return look.colour || '#6b4a2a'; };
+    ctx.save(); ctx.lineCap = 'round';
+    for (const p of P) { if (p.state === 'ash') continue; const q = p.parent >= 0 ? P[p.parent] : null; if (!q || q.state === 'ash') continue; ctx.strokeStyle = colourOf(p === q ? q : (p.kind === 'leafCluster' ? q : p)); ctx.globalAlpha = .9; ctx.lineWidth = p.kind === 'branch' ? 5 : p.kind === 'twig' ? 2 : 1.5; ctx.beginPath(); ctx.moveTo(q.x + sway(q), q.y); ctx.lineTo(p.x + sway(p), p.y); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    for (const p of P) {
+      const x = p.x + sway(p), y = p.y;
+      if (p.state === 'ash') { ctx.fillStyle = 'rgba(110,110,110,.25)'; ctx.beginPath(); ctx.arc(x, y, p.r * .5, 0, 6.3); ctx.fill(); continue; }
+      ctx.fillStyle = colourOf(p);
+      if (p.kind === 'trunk') ctx.fillRect(x - 7, y - p.r, 14, p.r * 2); else if (p.kind === 'leafCluster') { ctx.beginPath(); ctx.arc(x, y, p.r, 0, 6.3); ctx.fill(); } else { ctx.beginPath(); ctx.arc(x, y, p.kind === 'branch' ? 4 : 2.5, 0, 6.3); ctx.fill(); }
+      if (p.state === 'smouldering' || p.state === 'flaming') {
+        const flame = p.state === 'flaming', g = ctx.createRadialGradient(x, y, 0, x, y, p.r * (flame ? 2.4 : 1.6));
+        g.addColorStop(0, flame ? 'rgba(255,200,90,.9)' : 'rgba(210,80,30,.6)'); g.addColorStop(1, 'rgba(255,120,30,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - (flame ? p.r * .4 : 0), p.r * (flame ? 2.4 : 1.6), 0, 6.3); ctx.fill();
+      }
+    }
+    for (const e of inst.embers) { ctx.fillStyle = `rgba(255,${120 + 100 * e.th | 0},50,${.2 + .7 * e.th})`; ctx.beginPath(); ctx.arc(e.x, e.y, 1.8, 0, 6.3); ctx.fill(); }
+    ctx.restore();
   }
   function drawFire(inst) {
     // RENDER ONLY: the flame-size control scales the drawing about the fire's source. It never changes the physics.

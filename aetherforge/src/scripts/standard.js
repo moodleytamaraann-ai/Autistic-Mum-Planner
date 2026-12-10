@@ -132,12 +132,12 @@ export const TYPES = {
   structure: { tendencies: {}, meaning: 'an entity made of parts with materials and states (fire spreads between parts)' }
 };
 // object 'airborne' = the most bodies in the air at the same time during the run
-// Structure measures take arguments: partsInState:<part>:<state>, ignitedBefore:<partA>:<partB>, swayRatio:<partA>:<partB>.
+// Structure measures take arguments: partsInState:<part>:<state>, partsIgnited (parts that have ever smouldered or flamed), ignitedBefore:<partA>:<partB>, baseBeforeTop:<part> (1 if the lowest part of that kind ignited before the highest), baseIgnited:<part> (1 if the lowest part of that kind has ignited), swayRatio:<partA>:<partB>.
 export const STRUCTURE_STATE_KEYS = ['writes', 'spawns', 'look', 'terminal'];
-export const STRUCTURE_PROPS = ['moistureContent', 'ignitionHeat', 'burnTime', 'charRate', 'stiffness'];
+export const STRUCTURE_PROPS = ['moistureContent', 'ignitionHeat', 'burnTime', 'ashTime', 'charRate', 'stiffness'];   // ashTime: seconds a charred part stays charred before it turns to ash (very large = it stays charred)
 export const STRUCTURE_LIMIT = 200;
 export const METRICS = {
-  structure: ['partsInState', 'partsBurning', 'ignitedBefore', 'swayRatio'],
+  structure: ['partsInState', 'partsBurning', 'partsIgnited', 'ignitedBefore', 'baseBeforeTop', 'baseIgnited', 'swayRatio'],
   particles: ['meanHeight', 'meanX', 'count'], volume: ['total', 'lowFraction', 'nearFraction'], object: ['airborne', 'meanHeight', 'meanX', 'burnt'],
   fire: ['fuel', 'flameHeight', 'embers', 'leanX', 'flameLengthM', 'flameRenderPx', 'flameTipPx', 'flameTipRatio', 'heatReleaseKW', 'massLossRateNow', 'heskestadValid'],
   creature: ['everChose', 'chosenNow', 'finalDistanceTo'], force: ['windAt', 'wakeRatio']
@@ -304,7 +304,7 @@ export function validateScript(s, { channels = [] } = {}) {
     if (!METRICS[s.type].includes(metric)) E(`${n}: "measure" must be one of: ${METRICS[s.type].join(', ')} (some take ":argument").`);
     const ex = t.expect || {}; if (!['>', '<', '>=', '<=', '=='].includes(ex.op)) E(`${n}: "expect.op" must be >, <, >=, <= or ==.`);
     if (t.structureAt !== undefined && !(s.type === 'structure' && Array.isArray(t.structureAt) && t.structureAt.length === 2 && t.structureAt.every(isNum))) E(`${n}: "structureAt" is [x, y] and only for a structure.`);
-    if (s.type === 'structure') { const a = String(t.measure || '').split(':'); const need = { partsInState: 3, partsBurning: 1, ignitedBefore: 3, swayRatio: 3 }[a[0]]; if (need && a.length !== need) E(`${n}: measure "${a[0]}" needs ${need - 1} argument${need - 1 === 1 ? '' : 's'} like ${a[0]}${':x'.repeat(need - 1)}.`); }
+    if (s.type === 'structure') { const a = String(t.measure || '').split(':'); const need = { partsInState: 3, partsBurning: 1, partsIgnited: 1, ignitedBefore: 3, baseBeforeTop: 2, baseIgnited: 2, swayRatio: 3 }[a[0]]; if (need && a.length !== need) E(`${n}: measure "${a[0]}" needs ${need - 1} argument${need - 1 === 1 ? '' : 's'} like ${a[0]}${':x'.repeat(need - 1)}.`); }
     if (!isNum(ex.value) && !t.compare) E(`${n}: give "expect.value", or a "compare" setup to compare against.`);
     if (t.with !== undefined && (!Array.isArray(t.with) || !t.with.every(x => typeof x === 'string'))) E(`${n}: "with" must be a list of script ids to include in the test.`);
     (t.events || []).forEach(ev => { if (!['blast', 'gust'].includes(ev.type) || !isNum(ev.at)) E(`${n}: events need "type" blast or gust and a time "at" in seconds.`); });

@@ -16,6 +16,7 @@
     "element.mist",
     "element.smoke",
     "force.gusty-wind",
-    "object.leaves"
+    "object.leaves",
+    "structure.tree"
   ]
 }

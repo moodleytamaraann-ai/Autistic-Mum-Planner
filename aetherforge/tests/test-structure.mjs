@@ -14,9 +14,9 @@ const base = {
   senses: ['heat', 'flameContact', 'emberLanding', 'wind', 'wetness'], writes: ['heat', 'smoke'],
   setup: { at: [275, 520], layout: { kind: 'tree', trunkHeight: 150 }, partLimit: 60 },
   materials: {
-    bark: { moistureContent: L(.3), ignitionHeat: L(.45), burnTime: L(60), charRate: L(.002), stiffness: { value: .95, label: 'artistic' } },
-    limb: { moistureContent: L(.3), ignitionHeat: L(.45), burnTime: L(60), charRate: L(.002), stiffness: { value: .6, label: 'artistic' } },
-    leaf: { moistureContent: L(.6), ignitionHeat: L(.25), burnTime: L(8), charRate: L(.05), stiffness: { value: .1, label: 'artistic' } },
+    bark: { moistureContent: L(.3), ignitionHeat: L(.45), burnTime: L(60), ashTime: L(100000), charRate: L(.002), stiffness: { value: .95, label: 'artistic' } },
+    limb: { moistureContent: L(.3), ignitionHeat: L(.45), burnTime: L(60), ashTime: L(100000), charRate: L(.002), stiffness: { value: .6, label: 'artistic' } },
+    leaf: { moistureContent: L(.6), ignitionHeat: L(.25), burnTime: L(8), ashTime: L(120), charRate: L(.05), stiffness: { value: .1, label: 'artistic' } },
   },
   parts: [{ id: 'trunk', kind: 'trunk', count: 4, material: 'bark' }, { id: 'branch', kind: 'branch', count: 6, material: 'limb', attachedTo: 'trunk' }, { id: 'leaf', kind: 'leafCluster', count: 12, material: 'leaf', attachedTo: 'branch' }],
   states: { intact: {}, drying: {}, smouldering: { writes: { heat: .25, smoke: .6 } }, flaming: { writes: { heat: .9, smoke: .3 }, spawns: { embers: { rate: .4, label: 'assumed' } } }, charred: { writes: { heat: .05, smoke: .1 } }, ash: { terminal: true } },
@@ -27,7 +27,7 @@ const base = {
     { from: 'drying', to: 'smouldering', when: { sense: 'heat', aboveMaterial: 'ignitionHeat', for: 4 }, label: 'assumed' },
     { from: 'smouldering', to: 'flaming', when: { any: [{ sense: 'flameContact', above: .5 }, { sense: 'emberLanding', above: .5 }] }, label: 'assumed' },
     { from: 'flaming', to: 'charred', when: { elapsedInState: { atLeastMaterial: 'burnTime' } }, label: 'assumed' },
-    { from: 'charred', to: 'ash', when: { elapsedInState: { atLeast: 120 } }, label: 'assumed' },
+    { from: 'charred', to: 'ash', when: { elapsedInState: { atLeastMaterial: 'ashTime' } }, label: 'assumed' },
   ],
   reactions: [{ when: { sense: 'wetness', above: .5 }, change: { material: '*', tendency: 'ignitionHeat', times: 1.6 }, label: 'assumed' }],
   tests: [{ name: 'a rig beside the fire has parts burning', seconds: 600, with: ['element.campfire'], structureAt: [275, 520], measure: 'partsBurning', expect: { op: '>', value: 0 } }],
@@ -51,6 +51,7 @@ bad('source-derived without a source', s => { s.materials.bark.burnTime.label = 
 bad('unknown state field', s => { s.states.flaming.colour = 'red'; }, /unknown field "colour"/);
 bad('state writes a channel the script does not write', s => { s.states.flaming.writes.mist = .2; }, /not in the script's "writes"/);
 bad('a structure with tendencies', s => { s.tendencies = { x: { value: 1, label: 'assumed' } }; }, /no tendencies/);
+bad('baseBeforeTop without a part', s => { s.tests[0].measure = 'baseBeforeTop'; }, /needs 1 argument/);
 bad('a test measure missing its arguments', s => { s.tests[0].measure = 'partsInState:trunk'; }, /needs 2 arguments/);
 bad('structureAt on a non-structure test', s => { s.tests[0].structureAt = [1]; }, /structureAt/);
 // existing scripts are untouched
@@ -86,6 +87,8 @@ const st = (inst, id, state) => inst.parts.filter(p => p.id === id && p.state ==
   const wet = t((w) => { const g = w.channel('wetness', true).grid; g.fill(.9); }); ok(wet.leaf === undefined, 'a wet leaf (ignition heat raised 1.6x to 0.40) does not catch at the same heat', 'dry ' + dry.leaf + ' s, wet ' + wet.leaf); }
 // state timings: flaming ends after the material burn time, ash follows
 { const { w, inst } = make(base, { fire: false }); const p = inst.parts.find(q => q.id === 'leaf'); p.state = 'flaming'; p.tIn = 0; run(w, 7.5); ok(p.state === 'flaming', 'a leaf is still flaming just before its burn time (8 s)', p.state); run(w, 1.0); ok(p.state === 'charred', 'a leaf chars after its burn time', p.state); run(w, 119); ok(p.state === 'charred', 'charred holds for 120 s', p.state); run(w, 2); ok(p.state === 'ash', 'then it turns to ash', p.state); }
+// ashTime is per material: a leaf turns to ash, a trunk stays charred
+{ const { w, inst } = make(base, { fire: false }); const lf = inst.parts.find(q => q.id === 'leaf'), tk = inst.parts.find(q => q.id === 'trunk'); lf.state = 'charred'; lf.tIn = 0; tk.state = 'charred'; tk.tIn = 0; run(w, 130); ok(lf.state === 'ash' && tk.state === 'charred', 'a charred leaf turns to ash (120 s) but a charred trunk stays charred (ashTime 100000 s)', lf.state + ' / ' + tk.state); }
 // a burning part writes heat and smoke, then stops
 { const { w, inst } = make(base, { fire: false }); const p = inst.parts.find(q => q.id === 'branch'); p.state = 'flaming'; p.tIn = 0; w.step(); const h1 = w.density('heat', p.x, p.y, 3), s1 = w.density('smoke', p.x, p.y, 3); ok(h1 > .5 && s1 > 0, 'a flaming part writes heat and smoke into the world', 'heat ' + h1.toFixed(2) + ', smoke ' + s1.toFixed(3)); run(w, 61 + 5); w.step(); ok(w.density('heat', p.x, p.y, 3) < .1, 'once charred it gives off almost no heat', w.density('heat', p.x, p.y, 3).toFixed(3)); }
 // fire spreads between parts by contact and heat, and not beyond reach

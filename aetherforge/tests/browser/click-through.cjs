@@ -124,6 +124,13 @@ const results = []; const ok = (c, m, x = '') => { results.push({ pass: !!c, m, 
     const fireHeat = await page.evaluate(() => { const f = window.__living.world.get('element.fire'); return f ? f.fuel : -1; }); ok(fireHeat > 0 && fireHeat <= 1, 'the fire is burning in the live scene', 'fuel ' + fireHeat.toFixed(3));
     await page.click('[data-macro="reset"]'); await page.waitForTimeout(200); ok(errors.length === 0, 'element mixer and presets work without errors', errors.slice(0, 2).join(' | '));
     await page.uncheck('[data-on="element.fire"]'); await page.waitForTimeout(200);
+    // structures: the tree is switched on beside the campfire; parts, states and drawing run without errors
+    await page.check('[data-on="element.campfire"]'); await page.check('[data-on="structure.tree"]'); await page.waitForTimeout(500);
+    const treeUi = await page.evaluate(() => ({ on: !!document.querySelector('[data-mix-on="structure.tree"]'), slider: !!document.querySelector('[data-mix="structure.tree"]'), parts: window.__living.world.get('structure.tree')?.parts.length || 0 }));
+    ok(treeUi.on && !treeUi.slider && treeUi.parts === 55, 'the tree shows in the mixer with an on/off only, and has 55 parts', JSON.stringify(treeUi));
+    const treeRun = await page.evaluate(() => { const w = window.__living.world; for (let i = 0; i < 60 * 200; i++) w.step(); const t = w.get('structure.tree'); return { ignited: t.metric('partsIgnited'), states: t.inspect().states }; });
+    await page.waitForTimeout(600); ok(treeRun.ignited > 0 && errors.length === 0, 'a tree beside the campfire catches and is drawn without errors', JSON.stringify(treeRun.states) + (errors.length ? ' | ' + errors[0] : ''));
+    await page.uncheck('[data-on="structure.tree"]'); await page.uncheck('[data-on="element.campfire"]'); await page.waitForTimeout(200);
     await page.click('#lvSound'); await page.waitForTimeout(400); const snd = await page.textContent('#lvSoundState'); ok(/Listening/.test(snd), 'sound turns on and listens to the scene', snd);
     await page.click('#lvBlast'); await page.click('#lvGust'); await page.waitForTimeout(800); ok(errors.length === 0, 'sound reacts to blasts and gusts without errors', errors.slice(0, 2).join(' | '));
     await page.selectOption('#lvPick', 'object.leaves'); await page.evaluate(() => { const r = document.getElementById('lvScale'); r.value = 250; r.dispatchEvent(new Event('input')); });
