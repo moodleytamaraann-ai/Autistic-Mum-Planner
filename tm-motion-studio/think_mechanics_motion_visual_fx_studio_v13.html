@@ -1962,16 +1962,16 @@
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // ../mstudio/entry.js
-  var entry_exports = {};
-  __export(entry_exports, {
+  // entry_v2.js
+  var entry_v2_exports = {};
+  __export(entry_v2_exports, {
     DT: () => DT,
     LIBRARY: () => LIBRARY,
     RUNTIME_VERSION: () => RUNTIME_VERSION,
     World: () => World
   });
 
-  // ../work/AetherForge_Entity_Studio_v1.2/src/scripts/standard.js
+  // ../../../../../../home/user/Autistic-Mum-Planner/aetherforge/src/scripts/standard.js
   var SCHEMA = "aetherforge.script";
   var SCHEMA_VERSION = "1.0";
   var LABELS = ["source-derived", "calculated", "assumed", "artistic", "sample"];
@@ -2060,11 +2060,12 @@
       meaning: "a burning source: uses its fuel, throws flames and embers, gives off heat and smoke, and can set light material alight",
       tendencies: {
         burnRate: T("1/s", 0, 0.5, 0.04, "fraction of the fuel used per second"),
+        massLossRate: T("kg/s", 0, 0.05, 3e-3, "mass of fuel burned per second (used when setup.fuelMass is given)"),
         flickerHz: T("Hz", 0.5, 20, 5, "flicker rate of the flames (sample estimate until measured)"),
         flickerDepth: T("", 0, 0.5, 0.2, "how much the flame height swings with the flicker"),
-        heatOutput: T("", 0, 1, 0.9, "heat a full-strength flame gives off"),
-        flameRate: T("/s", 0, 200, 60, "flame parcels emitted per second at full heat"),
-        flameHeight: T("px", 10, 200, 70, "how far the flames reach"),
+        heatIntensity: T("", 0, 1, 0.9, "dimensionless 0 to 1 heat intensity at full strength (not kW)"),
+        flameParcelRate: T("/s", 0, 200, 60, "flame parcels emitted per second at full heat"),
+        flameLaunchScale: T("px", 10, 200, 70, "launch speed scale of flame parcels (not a height; the measured height is the flameHeight measurement)"),
         buoyancy: T("px/s2", 0, 400, 160, "upward acceleration of the hot gas"),
         windLean: T("", 0, 1, 0.6, "how far the wind bends the flames"),
         humidityDamp: T("", 0, 1, 0.7, "how much damp air reduces the heat and the flame size"),
@@ -2072,7 +2073,7 @@
         emberLife: T("s", 1, 20, 5, "how long an ember keeps glowing"),
         emberHeat: T("", 0, 1, 0.6, "heat a fresh ember gives to what it touches"),
         smokeYield: T("", 0, 1, 0.35, "how much smoke the fire gives off"),
-        flicker: T("px/s", 0, 120, 40, "random sideways flicker of the flames"),
+        turbulence: T("px/s", 0, 120, 40, "random sideways flicker of the flames"),
         heatRadius: T("px", 5, 120, 26, "how far the fire heat reaches")
       }
     },
@@ -2231,7 +2232,7 @@
     return { valid: errors.length === 0, errors, warnings };
   }
 
-  // ../work/AetherForge_Entity_Studio_v1.2/src/core/EntityIntelligenceCore.js
+  // ../../../../../../home/user/Autistic-Mum-Planner/aetherforge/src/core/EntityIntelligenceCore.js
   var EntityIntelligenceCore = class {
     constructor({ profile, decisionStrategy, knowledgeEngine = null, entityName = null }) {
       this.profile = profile;
@@ -2273,7 +2274,7 @@
     }
   };
 
-  // ../work/AetherForge_Entity_Studio_v1.2/src/core/UtilitySelector.js
+  // ../../../../../../home/user/Autistic-Mum-Planner/aetherforge/src/core/UtilitySelector.js
   var UtilitySelector = class {
     constructor({ switchMargin = 0.055 } = {}) {
       this.switchMargin = switchMargin;
@@ -2291,7 +2292,7 @@
     }
   };
 
-  // ../work/AetherForge_Entity_Studio_v1.2/src/runtime/ScriptRuntime.js
+  // ../../../../../../home/user/Autistic-Mum-Planner/aetherforge/src/runtime/ScriptRuntime.js
   var RUNTIME_VERSION = "1.0.0";
   var W = 1e3;
   var H = 605;
@@ -2941,6 +2942,34 @@
       G[k] = add ? Math.min(1, G[k] + v) : Math.max(G[k], v);
     }
   }
+  var FIRE_CONST = {
+    humidityThreshold: 0.55,
+    // ASSUMED: ambient RH where damping starts
+    humiditySpan: 0.6,
+    // ASSUMED: RH range over which damping rises to full
+    windBurnFactor: 0.3,
+    // ASSUMED: extra burn per unit of normalised wind
+    smoulderFuel: 0.25,
+    // ASSUMED: fuel fraction below which the fire smoulders
+    outFuel: 0.02,
+    // ASSUMED: fuel fraction below which the fire is out
+    smoulderLive: 0.35,
+    // ASSUMED: share of heat still given off while smouldering
+    smokePerYield: 0.03,
+    // ASSUMED: converts smokeYield to a paint value (unit undefined; see Register P21)
+    buoyancyScale: 0.35,
+    // ASSUMED: share of buoyancy applied to flame parcels (see Register P10)
+    emberCoolGround: 2.5,
+    // ASSUMED: ember cooling time on the ground, as a multiple of emberLife
+    emberCoolAir: 0.8,
+    // ASSUMED: ember cooling time in air, as a multiple of emberLife
+    emberSizeMin: 1.6,
+    // ARTISTIC: smallest ember drawn (px)
+    emberSizeRange: 2,
+    // ARTISTIC: extra random ember size (px)
+    emberPaintRadius: 14
+    // ARTISTIC: radius of the heat an ember gives (sim px)
+  };
   var FireEngine = class {
     constructor(script, world, rng) {
       this.script = script;
@@ -2952,6 +2981,7 @@
       this.src = { ...pointOf(world, s.at || "smokeSource") };
       this.fuel = clamp(s.fuel ?? 1, 0, 1);
       this.stage = this.fuel > 0.02 ? "flame" : "out";
+      this.fuelMass = s.fuelMass ?? null;
       this.heatNow = 0;
       this.damp = 0;
       this.p = [];
@@ -2965,29 +2995,32 @@
     step(dt) {
       const T2 = this.base, w = this.world, R = this.rng, src = this.src, mix = this.mix ?? 1, hasR = (this.script.reactions || []).length > 0;
       const [wu, wv] = w.wind(src.x, src.y - 8), wind = clamp(Math.hypot(wu, wv) / 220), RH = w.relHumidity(src.x, src.y);
-      this.damp = clamp((RH - 0.55) / 0.6) * T2.humidityDamp;
+      this.damp = clamp((RH - FIRE_CONST.humidityThreshold) / FIRE_CONST.humiditySpan) * T2.humidityDamp;
       const sense = (n) => n === "humidity" ? RH : n === "wind" ? wind : senseAt(w, src.x, src.y, n);
       const eff = (k) => hasR ? applyReactions(this.script, T2, k, sense) : T2[k];
-      if (this.fuel > 0) this.fuel = Math.max(0, this.fuel - T2.burnRate * mix * (1 + wind * 0.3) * dt);
-      this.stage = this.fuel <= 0.02 ? "out" : this.fuel < 0.25 ? "smoulder" : "flame";
-      const live = this.stage === "flame" ? 1 : this.stage === "smoulder" ? 0.35 : 0;
-      const heat = clamp(live * this.fuel * eff("heatOutput") * (1 - this.damp) * mix, 0, 1);
+      if (this.fuel > 0) {
+        const windUse = 1 + wind * FIRE_CONST.windBurnFactor;
+        this.fuel = this.fuelMass ? Math.max(0, this.fuel - T2.massLossRate * mix * windUse * dt / this.fuelMass) : Math.max(0, this.fuel - T2.burnRate * mix * windUse * dt);
+      }
+      this.stage = this.fuel <= FIRE_CONST.outFuel ? "out" : this.fuel < FIRE_CONST.smoulderFuel ? "smoulder" : "flame";
+      const live = this.stage === "flame" ? 1 : this.stage === "smoulder" ? FIRE_CONST.smoulderLive : 0;
+      const heat = clamp(live * this.fuel * eff("heatIntensity") * (1 - this.damp) * mix, 0, 1);
       this.heatNow = heat;
       this.clock += dt;
-      const fs = (this.flameScale ?? 1) * (1 + eff("flickerDepth") * Math.sin(2 * Math.PI * eff("flickerHz") * this.clock));
+      const fs = 1 + eff("flickerDepth") * Math.sin(2 * Math.PI * eff("flickerHz") * this.clock);
       if (heat > 0.01) paint(w, "heat", src.x, src.y - 4, heat, eff("heatRadius") * fs);
-      if (live > 0) paint(w, "smoke", src.x, src.y - 12, 0.03 * eff("smokeYield") * live * mix, eff("heatRadius") * 0.8, true);
-      this.acc += heat * eff("flameRate") * dt;
+      if (live > 0) paint(w, "smoke", src.x, src.y - 12, FIRE_CONST.smokePerYield * eff("smokeYield") * live * mix, eff("heatRadius") * 0.8, true);
+      this.acc += heat * eff("flameParcelRate") * dt;
       while (this.acc >= 1 && this.p.length < 900) {
         this.acc--;
-        const H2 = eff("flameHeight") * (0.3 + 0.7 * heat) * fs, sp = H2 * (1.1 + R() * 0.7);
+        const H2 = eff("flameLaunchScale") * (0.3 + 0.7 * heat) * fs, sp = H2 * (1.1 + R() * 0.7);
         this.p.push({ kind: "flame", x: src.x + (R() - 0.5) * 16, y: src.y - 2, vx: (R() - 0.5) * 14, vy: -sp, th: clamp(heat * (0.75 + R() * 0.25)), age: 0, life: 0.35 + H2 / 120 * (0.7 + R() * 0.5), size: 5 + H2 * 0.11 * (0.6 + R() * 0.6) });
       }
       if (this.acc > 3) this.acc = 3;
       this.emberAcc += heat * eff("emberRate") * dt;
       while (this.emberAcc >= 1) {
         this.emberAcc--;
-        this.p.push({ kind: "ember", x: src.x + (R() - 0.5) * 24, y: src.y - 18, vx: (R() - 0.5) * 30 + wu * 0.35, vy: -(40 + R() * 60), th: 1, age: 0, life: eff("emberLife") * (0.6 + R() * 0.8), size: 1.6 + R() * 2 });
+        this.p.push({ kind: "ember", x: src.x + (R() - 0.5) * 24, y: src.y - 18, vx: (R() - 0.5) * 30 + wu * 0.35, vy: -(40 + R() * 60), th: 1, age: 0, life: eff("emberLife") * (0.6 + R() * 0.8), size: FIRE_CONST.emberSizeMin + R() * FIRE_CONST.emberSizeRange });
       }
       if (this.emberAcc > 3) this.emberAcc = 3;
       for (let n = this.p.length - 1; n >= 0; n--) {
@@ -2999,22 +3032,22 @@
         }
         const [fu, fv] = w.wind(q.x, q.y), flame = q.kind === "flame", onGround = q.y >= GROUND - 4;
         if (flame) {
-          q.vx += (fu * eff("windLean") * 1.1 - q.vx) * dt / 0.12 + (R() - 0.5) * eff("flicker") * dt;
-          q.vy -= eff("buoyancy") * dt * 0.35;
+          q.vx += (fu * eff("windLean") * 1.1 - q.vx) * dt / 0.12 + (R() - 0.5) * eff("turbulence") * dt;
+          q.vy -= eff("buoyancy") * dt * FIRE_CONST.buoyancyScale;
         } else {
           q.vx += (fu * 0.6 - q.vx) * dt / 1.6;
           q.vy += (fv * 0.4 - q.vy) * dt / 1.6 + 25 * dt;
         }
         q.x += q.vx * dt;
         q.y += q.vy * dt;
-        const tau = flame ? 0.3 : onGround ? eff("emberLife") * 2.5 : eff("emberLife") * 0.8;
+        const tau = flame ? 0.3 : onGround ? eff("emberLife") * FIRE_CONST.emberCoolGround : eff("emberLife") * FIRE_CONST.emberCoolAir;
         q.th *= Math.exp(-dt / tau);
         if (q.y > GROUND - 3) {
           q.y = GROUND - 3;
           q.vy = 0;
           q.vx *= Math.exp(-dt * 4);
         }
-        if (!flame && q.th > 0.12) paint(w, "heat", q.x, q.y, eff("emberHeat") * q.th, 14, true);
+        if (!flame && q.th > 0.12) paint(w, "heat", q.x, q.y, eff("emberHeat") * q.th, FIRE_CONST.emberPaintRadius, true);
       }
       if (this.p.length > 900) this.p.splice(0, this.p.length - 900);
     }
@@ -3273,7 +3306,7 @@
     }
   };
 
-  // ../work/AetherForge_Entity_Studio_v1.2/src/scripts/library.js
+  // ../../../../../../home/user/Autistic-Mum-Planner/aetherforge/src/scripts/library.js
   var LIBRARY = [
     {
       "schema": "aetherforge.script",
@@ -3848,18 +3881,19 @@
     {
       "schema": "aetherforge.script",
       "version": "1.0",
-      "id": "element.fire",
-      "name": "Fire",
+      "id": "element.campfire",
+      "name": "Campfire (wood, 0.5 m, 5 kg)",
       "revision": 1,
       "status": "draft",
       "type": "fire",
       "defaultOn": false,
-      "description": "A burning source. It uses up its fuel, throws flames up and sends embers on the wind. Flames lean downwind and shorten in damp air. Embers that settle keep glowing and can set light material alight.",
+      "description": "A wood campfire of about 0.5 m, with 5 kg of dry pine. First entity to be validated physically. Mass loss 0.003 kg/s is ASSUMED (midpoint of an unverified chat range of 2 to 4.9 g/s). Fuel mass 5 kg is ASSUMED. Flames, embers and smoke use the same settings as element.fire until each is validated.",
       "author": "AetherForge",
       "created": "2026-12-09",
       "setup": {
         "at": "smokeSource",
-        "fuel": 1
+        "fuel": 1,
+        "fuelMass": 5
       },
       "senses": [
         "wind",
@@ -3875,26 +3909,21 @@
         "colour": "#e8843a"
       },
       "tendencies": {
-        "burnRate": {
-          "value": 0.04,
-          "label": "assumed",
-          "note": "fraction of the fuel used per second; about 25 seconds for a full load"
-        },
-        "heatOutput": {
+        "heatIntensity": {
           "value": 0.9,
           "label": "assumed",
-          "note": "heat a full-strength flame gives off"
+          "note": "dimensionless 0 to 1 scale of heat given off at full strength. NOT kW. Replace with heat release rate in kW (Register P03)."
         },
-        "flameRate": {
+        "flameParcelRate": {
           "value": 60,
           "label": "artistic",
           "note": "flame parcels per second at full heat"
         },
-        "flameHeight": {
+        "flameLaunchScale": {
           "value": 70,
           "unit": "px",
           "label": "artistic",
-          "note": "how far the flames reach; tune by eye against reference footage"
+          "note": "launch speed scale of flame parcels, in px, not a height. The flame height is measured (flameHeight measurement). Replace with physical flame length (Register P06)."
         },
         "buoyancy": {
           "value": 160,
@@ -3933,7 +3962,221 @@
           "label": "assumed",
           "note": "how much smoke the fire gives off"
         },
-        "flicker": {
+        "turbulence": {
+          "value": 40,
+          "unit": "px/s",
+          "label": "artistic"
+        },
+        "heatRadius": {
+          "value": 26,
+          "unit": "px",
+          "label": "assumed"
+        },
+        "flickerHz": {
+          "value": 5,
+          "label": "sample",
+          "note": "SAMPLE ESTIMATE, NOT MEASURED. From the scaling law f = 0.48*sqrt(g/d) at a 0.1 m diameter (4.75 Hz), rounded to 5.0. Replace with a measured value."
+        },
+        "flickerDepth": {
+          "value": 0.2,
+          "label": "assumed",
+          "note": "how much the flame height swings with the flicker"
+        },
+        "massLossRate": {
+          "value": 3e-3,
+          "unit": "kg/s",
+          "label": "assumed",
+          "note": "ASSUMED: midpoint of 2 to 4.9 g/s from an unverified source range (Register P01). Replace with a measured value."
+        }
+      },
+      "reactions": [
+        {
+          "when": {
+            "sense": "humidity",
+            "above": 0.85
+          },
+          "change": {
+            "tendency": "flameLaunchScale",
+            "times": 0.7
+          },
+          "label": "assumed",
+          "note": "damp air shortens flames"
+        }
+      ],
+      "tests": [
+        {
+          "name": "flames rise in still air",
+          "seconds": 4,
+          "setup": {
+            "wind": 0,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2
+          },
+          "measure": "flameHeight",
+          "expect": {
+            "op": ">",
+            "value": 12
+          }
+        },
+        {
+          "name": "flames are shorter in damp air",
+          "seconds": 4,
+          "setup": {
+            "wind": 0,
+            "gust": 0,
+            "spread": 12,
+            "sun": 0.2
+          },
+          "measure": "flameHeight",
+          "expect": {
+            "op": ">"
+          },
+          "compare": {
+            "setup": {
+              "wind": 0,
+              "gust": 0,
+              "spread": 1.5,
+              "sun": 0.2
+            }
+          }
+        },
+        {
+          "name": "flames lean downwind",
+          "seconds": 4,
+          "setup": {
+            "wind": 0.6,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2
+          },
+          "measure": "leanX",
+          "expect": {
+            "op": ">",
+            "value": 6
+          }
+        },
+        {
+          "name": "throws embers",
+          "seconds": 6,
+          "setup": {
+            "wind": 0.3,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2
+          },
+          "measure": "embers",
+          "expect": {
+            "op": ">=",
+            "value": 3
+          }
+        },
+        {
+          "name": "still burning after 40 s (mass model)",
+          "seconds": 40,
+          "setup": {
+            "wind": 0,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2
+          },
+          "measure": "fuel",
+          "expect": {
+            "op": ">",
+            "value": 0.9
+          }
+        }
+      ]
+    },
+    {
+      "schema": "aetherforge.script",
+      "version": "1.0",
+      "id": "element.fire",
+      "name": "Fire",
+      "revision": 1,
+      "status": "draft",
+      "type": "fire",
+      "defaultOn": false,
+      "description": "A burning source. It uses up its fuel, throws flames up and sends embers on the wind. Flames lean downwind and shorten in damp air. Embers that settle keep glowing and can set light material alight.",
+      "author": "AetherForge",
+      "created": "2026-12-09",
+      "setup": {
+        "at": "smokeSource",
+        "fuel": 1
+      },
+      "senses": [
+        "wind",
+        "humidity",
+        "disturbance"
+      ],
+      "writes": [
+        "heat",
+        "smoke"
+      ],
+      "look": {
+        "draw": "flame",
+        "colour": "#e8843a"
+      },
+      "tendencies": {
+        "burnRate": {
+          "value": 0.04,
+          "label": "assumed",
+          "note": "fraction of the fuel used per second; about 25 seconds for a full load"
+        },
+        "heatIntensity": {
+          "value": 0.9,
+          "label": "assumed",
+          "note": "dimensionless 0 to 1 scale of heat given off at full strength. NOT kW. Replace with heat release rate in kW (Register P03)."
+        },
+        "flameParcelRate": {
+          "value": 60,
+          "label": "artistic",
+          "note": "flame parcels per second at full heat"
+        },
+        "flameLaunchScale": {
+          "value": 70,
+          "unit": "px",
+          "label": "artistic",
+          "note": "launch speed scale of flame parcels, in px, not a height. The flame height is measured (flameHeight measurement). Replace with physical flame length (Register P06)."
+        },
+        "buoyancy": {
+          "value": 160,
+          "unit": "px/s2",
+          "label": "assumed",
+          "note": "upward acceleration of the hot gas"
+        },
+        "windLean": {
+          "value": 0.6,
+          "label": "assumed",
+          "note": "how far the wind bends the flames"
+        },
+        "humidityDamp": {
+          "value": 0.7,
+          "label": "assumed",
+          "note": "how much damp air reduces the heat and the flame size"
+        },
+        "emberRate": {
+          "value": 2.5,
+          "label": "assumed",
+          "note": "embers thrown per second at full heat"
+        },
+        "emberLife": {
+          "value": 5,
+          "unit": "s",
+          "label": "assumed",
+          "note": "how long an ember keeps glowing"
+        },
+        "emberHeat": {
+          "value": 0.6,
+          "label": "assumed",
+          "note": "heat a fresh ember gives to what it touches"
+        },
+        "smokeYield": {
+          "value": 0.35,
+          "label": "assumed",
+          "note": "how much smoke the fire gives off"
+        },
+        "turbulence": {
           "value": 40,
           "unit": "px/s",
           "label": "artistic"
@@ -3961,7 +4204,7 @@
             "above": 0.85
           },
           "change": {
-            "tendency": "flameHeight",
+            "tendency": "flameLaunchScale",
             "times": 0.7
           },
           "label": "assumed",
@@ -4654,9 +4897,8 @@
       }
     }
   ];
-  return __toCommonJS(entry_exports);
-})();
-</script>
+  return __toCommonJS(entry_v2_exports);
+})();</script>
   <script>
     const STAGE_W = 1280;
     const STAGE_H = 720;
@@ -12042,9 +12284,10 @@
           ctx.restore();
         }
         ctx.save(); ctx.globalCompositeOperation = 'source-over';   // was 'lighter': additive blend saturated to white
+        var fsc = fire.flameScale || 1, fx0 = fire.src.x, fy0 = fire.src.y;   // RENDER ONLY: the size control scales the drawing about the source
         for (var i = 0; i < fire.p.length; i++) {
-          var q = fire.p[i], t = Math.max(0, Math.min(1, q.th)), x = ox + q.x * k, y = oy + q.y * k;
-          var r = (q.kind === 'flame' ? q.size * 1.5 : q.size * 0.9) * k;
+          var q = fire.p[i], t = Math.max(0, Math.min(1, q.th)), x = ox + (fx0 + (q.x - fx0) * fsc) * k, y = oy + (fy0 + (q.y - fy0) * fsc) * k;
+          var r = (q.kind === 'flame' ? q.size * 1.5 : q.size * 0.9) * k * fsc;
           // brighter than the first version: a deep red edge, a yellow-orange core. Colours are ARTISTIC.
           var fade = Math.max(0, 1 - q.age / q.life);
           var a = (q.kind === 'flame' ? 0.12 + 0.42 * t : 0.3 * t) * fade;
