@@ -106,20 +106,34 @@ function attachCode(inst, world) {
 }
 
 // ---------- force engine: shapes the wind field ----------
+// Named wind constants. Every value was a literal in the code. Values are unchanged.
+// Labels: ASSUMED = working value with no verified source; ARTISTIC = chosen for the look.
+const WIND_CONST = {
+  fullWindSpeed: 220,       // ASSUMED: simulation px/s at wind control = 1 (Register V035; not m/s)
+  gustNoise: .45,           // ASSUMED: strength of the random gust term
+  gustMin: -.7, gustMax: 1.2,   // ASSUMED: limits of the gust factor
+  profileRefHeight: 150,    // ASSUMED: height (sim units) where the wind profile equals 1
+  profileMin: .18, profileMax: 1.25,   // ASSUMED: limits of the height profile
+  columnReach: 420,         // ARTISTIC: height (sim units) above which a rising/sinking column has no effect
+  columnSpin: .2,           // ARTISTIC: sideways pull of a column relative to its vertical speed
+  columnBaseHeight: 60,     // ARTISTIC: height below which the column pulls sideways
+  wakeTopMargin: 40,        // ARTISTIC: how far above an obstacle the wake still acts (sim units)
+  liftZoneBefore: -20, liftZoneAfter: 10, liftZoneTop: 5, liftZoneHeight: 70,   // ARTISTIC: where wind lifts over an obstacle
+};
 class ForceEngine {
   constructor(script, world, rng) { this.script = script; this.world = world; this.rng = rng; this.base = tendencyBase(script); this.g = 0; this.mode = script.setup.mode; }
   gauss() { const u = this.rng() || 1e-9, v = this.rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
-  step(dt) { const T = this.base, c = this.world.ctl; this.g += (-this.g / T.gustTime) * dt + Math.sqrt(dt) * this.gauss() * .45 * c.gust * T.gustAmount; this.g = clamp(this.g, -.7, 1.2); }
+  step(dt) { const T = this.base, c = this.world.ctl; this.g += (-this.g / T.gustTime) * dt + Math.sqrt(dt) * this.gauss() * WIND_CONST.gustNoise * c.gust * T.gustAmount; this.g = clamp(this.g, WIND_CONST.gustMin, WIND_CONST.gustMax); }
   windAt(x, y) {
     if (!this.enabled) return [0, 0];
     const T = this.base, c = this.world.ctl;
-    if (this.mode === 'column') { const at = this.script.setup.at ? pointOf(this.world, this.script.setup.at) : { x: this.script.setup.x }; const dx = (x - at.x) / T.columnRadius; const h = GROUND - y; if (h < 0 || h > 420) return [0, 0]; return [-dx * .2 * Math.abs(T.columnSpeed) * Math.exp(-dx * dx) * (h < 60 ? 1 : 0), -T.columnSpeed * Math.exp(-dx * dx)]; }
-    const h = Math.max(1, GROUND - y); const profile = clamp(Math.pow(h / 150, T.shearExponent), .18, 1.25);
-    let u = c.dir * c.wind * 220 * profile * (1 + this.g + this.world.gustBoost), v = 0;
+    if (this.mode === 'column') { const at = this.script.setup.at ? pointOf(this.world, this.script.setup.at) : { x: this.script.setup.x }; const dx = (x - at.x) / T.columnRadius; const h = GROUND - y; if (h < 0 || h > WIND_CONST.columnReach) return [0, 0]; return [-dx * WIND_CONST.columnSpin * Math.abs(T.columnSpeed) * Math.exp(-dx * dx) * (h < WIND_CONST.columnBaseHeight ? 1 : 0), -T.columnSpeed * Math.exp(-dx * dx)]; }
+    const h = Math.max(1, GROUND - y); const profile = clamp(Math.pow(h / WIND_CONST.profileRefHeight, T.shearExponent), WIND_CONST.profileMin, WIND_CONST.profileMax);
+    let u = c.dir * c.wind * WIND_CONST.fullWindSpeed * profile * (1 + this.g + this.world.gustBoost), v = 0;
     for (const o of this.world.obstacles) {
       const top = GROUND - o.h, len = o.w * T.wakeLength, down = c.dir >= 0 ? x - (o.x + o.w) : o.x - x;
-      if (len > 0 && down > 0 && down < len && y > top - 40) u *= (1 - T.wakeStrength) + T.wakeStrength * (down / len);
-      const over = c.dir >= 0 ? x - o.x : o.x + o.w - x; if (over > -20 && over < o.w + 10 && y < top + 5 && y > top - 70) v -= T.liftOverObstacles * Math.abs(u);
+      if (len > 0 && down > 0 && down < len && y > top - WIND_CONST.wakeTopMargin) u *= (1 - T.wakeStrength) + T.wakeStrength * (down / len);
+      const over = c.dir >= 0 ? x - o.x : o.x + o.w - x; if (over > WIND_CONST.liftZoneBefore && over < o.w + WIND_CONST.liftZoneAfter && y < top + WIND_CONST.liftZoneTop && y > top - WIND_CONST.liftZoneHeight) v -= T.liftOverObstacles * Math.abs(u);
     }
     const m = this.mix ?? 1; return [u * m, v * m];
   }
@@ -130,6 +144,19 @@ class ForceEngine {
 }
 
 // ---------- particle engine: emitted parcels ----------
+// Named particle constants. Every value was a literal in the code. Values are unchanged.
+const PARTICLE_CONST = {
+  emitCap: 1200, emitBacklogCap: 3,   // CONTROL: most parcels alive, and the most emissions carried over a step
+  spawnSpreadX: 8,          // ARTISTIC: sideways scatter of a new parcel (sim units)
+  spawnSpeedX: 20,          // ARTISTIC: sideways speed scatter of a new parcel
+  spawnRise: 30, spawnRiseScatter: 30,   // ARTISTIC: starting upward speed of a new parcel
+  sizeBase: .7, sizeScatter: .6,         // ARTISTIC: size scatter of a new parcel
+  turbulenceX: 1.1, turbulenceY: .85,    // ASSUMED: sideways and vertical share of the turbulence term
+  edgeMargin: 40,           // CONTROL: parcels are removed this far outside the scene
+  groundDrag: .96,          // ASSUMED: sideways speed kept when a parcel touches the ground
+  obstacleTopBand: 14, obstacleTopBounce: .3, obstacleSideBounce: .2,   // ASSUMED: parcel response to an obstacle
+  pathFlowBase: 85, pathFlowTurbulence: .5, pathGuide: 1.8, pathPull: .45, pathPullAge: .15, pathRiseShare: .7,   // ARTISTIC: how a drawn path steers parcels
+};
 class ParticleEngine {
   constructor(script, world, rng) { this.script = script; this.world = world; this.rng = rng; this.base = tendencyBase(script); this.p = []; this.acc = 0; this.chName = script.writes.find(w => w !== 'wind' && w !== 'disturbance'); const ch = world.channel(this.chName); ch.obscures = Math.max(ch.obscures, this.base.obscures); }
   step(dt) {
@@ -138,25 +165,25 @@ class ParticleEngine {
     // a drawn path is a flow guide: the source sits at the start and parcels are steered along the line, keeping their own turbulence
     const P = this.path; if (P && P.points.length > 1) { this.src.x = P.points[0][0]; this.src.y = P.points[0][1]; }
     const src = this.src;
-    this.acc += T.emitRate * dt * (this.mix ?? 1); while (this.acc >= 1 && this.p.length < 1200) { this.acc--; this.p.push({ x: src.x + (R() - .5) * 8, y: src.y, vx: (R() - .5) * 20, vy: T.gravity > 0 ? 0 : -30 - R() * 30, th: T.heat, age: 0, size: T.size * (.7 + R() * .6) }); } this.acc = Math.min(this.acc, 3);
+    this.acc += T.emitRate * dt * (this.mix ?? 1); while (this.acc >= 1 && this.p.length < PARTICLE_CONST.emitCap) { this.acc--; this.p.push({ x: src.x + (R() - .5) * PARTICLE_CONST.spawnSpreadX, y: src.y, vx: (R() - .5) * PARTICLE_CONST.spawnSpeedX, vy: T.gravity > 0 ? 0 : -PARTICLE_CONST.spawnRise - R() * PARTICLE_CONST.spawnRiseScatter, th: T.heat, age: 0, size: T.size * (PARTICLE_CONST.sizeBase + R() * PARTICLE_CONST.sizeScatter) }); } this.acc = Math.min(this.acc, PARTICLE_CONST.emitBacklogCap);
     const sense = p => n => n === 'humidity' ? w.relHumidity(p.x, p.y) : senseAt(w, p.x, p.y, n);
     const hasR = (this.script.reactions || []).length > 0;
     for (let n = this.p.length - 1; n >= 0; n--) {
       const p = this.p[n]; p.age += dt;
-      if (p.age > T.life || p.x < -40 || p.x > W + 40 || p.y < -40) { this.p.splice(n, 1); continue; }
+      if (p.age > T.life || p.x < -PARTICLE_CONST.edgeMargin || p.x > W + PARTICLE_CONST.edgeMargin || p.y < -PARTICLE_CONST.edgeMargin) { this.p.splice(n, 1); continue; }
       const eff = k => hasR ? applyReactions(this.script, T, k, sense(p)) : T[k];
       const [wu, wv] = w.wind(p.x, p.y), fw = eff('followWind');
       p.th *= Math.exp(-dt / Math.max(.05, eff('heatDecay')));
-      p.vx += (wu - p.vx) * (dt / fw) + (R() - .5) * T.turbulence * 1.1 * dt;
-      p.vy += (wv - p.vy) * (dt / fw) - eff('buoyancy') * p.th * dt + T.gravity * dt + (R() - .5) * T.turbulence * .85 * dt;
+      p.vx += (wu - p.vx) * (dt / fw) + (R() - .5) * T.turbulence * PARTICLE_CONST.turbulenceX * dt;
+      p.vy += (wv - p.vy) * (dt / fw) - eff('buoyancy') * p.th * dt + T.gravity * dt + (R() - .5) * T.turbulence * PARTICLE_CONST.turbulenceY * dt;
       if (P && P.points.length > 1 && p.seg !== -1) { const pts = P.points; let best = null, bd = 1e9, bs = p.seg || 0;
         for (let k = Math.max(0, (p.seg || 0) - 1); k < Math.min(pts.length - 1, (p.seg || 0) + 3); k++) { const a0 = pts[k], b0 = pts[k + 1], ex = b0[0] - a0[0], ey = b0[1] - a0[1], L2 = ex * ex + ey * ey || 1; const u = Math.max(0, Math.min(1, ((p.x - a0[0]) * ex + (p.y - a0[1]) * ey) / L2)); const cx = a0[0] + u * ex, cy = a0[1] + u * ey, d = (p.x - cx) ** 2 + (p.y - cy) ** 2; if (d < bd) { bd = d; best = { cx, cy, ex, ey, L: Math.sqrt(L2), u }; bs = k; } }
         if (best) { p.seg = bs; if (bs === pts.length - 2 && best.u >= .999) p.seg = -1;   // past the end: free again
-          else { const tx = best.ex / best.L, ty = best.ey / best.L, flow = 85 + T.turbulence * .5, guide = 1.8 * dt, pull = .45 / (1 + p.age * .15);   // weaker pull as it ages: the plume widens downstream
-            p.vx += (tx * flow + (best.cx - p.x) * pull - p.vx) * guide; p.vy += (ty * flow + (best.cy - p.y) * pull - p.vy) * guide + eff('buoyancy') * p.th * dt * .7; } } }
+          else { const tx = best.ex / best.L, ty = best.ey / best.L, flow = PARTICLE_CONST.pathFlowBase + T.turbulence * PARTICLE_CONST.pathFlowTurbulence, guide = PARTICLE_CONST.pathGuide * dt, pull = PARTICLE_CONST.pathPull / (1 + p.age * PARTICLE_CONST.pathPullAge);   // weaker pull as it ages: the plume widens downstream
+            p.vx += (tx * flow + (best.cx - p.x) * pull - p.vx) * guide; p.vy += (ty * flow + (best.cy - p.y) * pull - p.vy) * guide + eff('buoyancy') * p.th * dt * PARTICLE_CONST.pathRiseShare; } } }
       p.x += p.vx * dt; p.y += p.vy * dt;
-      if (p.y > GROUND - 2) { p.y = GROUND - 2; p.vy = -Math.abs(p.vy) * T.bounce; p.vx *= .96; }
-      for (const o of w.obstacles) if (p.x > o.x && p.x < o.x + o.w && p.y > GROUND - o.h) { if (p.y - (GROUND - o.h) < 14) { p.y = GROUND - o.h - 1; p.vy = -Math.abs(p.vy) * .3; } else { p.x = p.vx > 0 ? o.x - 1 : o.x + o.w + 1; p.vx *= -.2; } }
+      if (p.y > GROUND - 2) { p.y = GROUND - 2; p.vy = -Math.abs(p.vy) * T.bounce; p.vx *= PARTICLE_CONST.groundDrag; }
+      for (const o of w.obstacles) if (p.x > o.x && p.x < o.x + o.w && p.y > GROUND - o.h) { if (p.y - (GROUND - o.h) < PARTICLE_CONST.obstacleTopBand) { p.y = GROUND - o.h - 1; p.vy = -Math.abs(p.vy) * PARTICLE_CONST.obstacleTopBounce; } else { p.x = p.vx > 0 ? o.x - 1 : o.x + o.w + 1; p.vx *= -PARTICLE_CONST.obstacleSideBounce; } }
       const [i, j] = w.cellOf(p.x, p.y); ch[j * GW + i] = Math.min(1, ch[j * GW + i] + T.density);
     }
   }
@@ -167,13 +194,19 @@ class ParticleEngine {
 }
 
 // ---------- volume engine: forms and fades in place ----------
+// Named volume constants. Every value was a literal in the code. Values are unchanged.
+const VOLUME_CONST = {
+  nearInfluenceMin: .15,    // ASSUMED: below this influence a "near" volume (mist over a pond) fades away
+  nearEvaporateExtra: .1,   // ASSUMED: extra evaporation rate outside the influence
+  smoothing: .036,          // ARTISTIC: share of neighbour averaging per step (numerical smoothing)
+};
 class VolumeEngine {
   constructor(script, world, rng) { this.script = script; this.world = world; this.rng = rng; this.base = tendencyBase(script); this.chName = script.writes.find(w => w !== 'wind' && w !== 'disturbance'); const ch = world.channel(this.chName, true); ch.obscures = Math.max(ch.obscures, this.base.obscures); this.g = ch.grid; this.tmp = new Float32Array(GW * GH); this.mode = script.setup.mode; this.at = script.setup.at; }
   step(dt) {
     const T = this.base, w = this.world, sun = w.ctl.sun, G = this.g, hasR = (this.script.reactions || []).length > 0;
     for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
       const x = (i + .5) * CELL, y = (j + .5) * CELL, k = j * GW + i; if (y > GROUND) { G[k] = 0; continue; }
-      const inf = this.mode === 'near' ? w.influence(this.at, x, y) : 1; if (this.mode === 'near' && inf < .15) { G[k] -= G[k] * (T.evaporate + .1) * dt; continue; }
+      const inf = this.mode === 'near' ? w.influence(this.at, x, y) : 1; if (this.mode === 'near' && inf < VOLUME_CONST.nearInfluenceMin) { G[k] -= G[k] * (T.evaporate + VOLUME_CONST.nearEvaporateExtra) * dt; continue; }
       const RH = w.relHumidity(x, y, T.moistureBonus * (this.mode === 'near' ? inf : 0));
       const eff = n => hasR ? applyReactions(this.script, T, n, s => s === 'humidity' ? RH : senseAt(w, x, y, s)) : T[n];
       G[k] = clamp(G[k] + (eff('condense') * (this.mix ?? 1) * Math.max(0, RH - 1) - eff('evaporate') * Math.max(0, 1 - RH) * G[k] - eff('sunBurnOff') * sun * G[k]) * dt);
@@ -186,7 +219,7 @@ class VolumeEngine {
       const sx = (x - u * drift * dt) / CELL - .5, sy = Math.min((y - (v * drift + fall) * dt) / CELL - .5, GR);
       const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0;
       const val = (g(x0, y0) * (1 - fx) + g(x0 + 1, y0) * fx) * (1 - fy) + (g(x0, y0 + 1) * (1 - fx) + g(x0 + 1, y0 + 1) * fx) * fy;
-      const nb = (g(i - 1, j) + g(i + 1, j) + g(i, j - 1) + g(i, j + 1)) / 4; out[j * GW + i] = val + (nb - val) * .036;
+      const nb = (g(i - 1, j) + g(i + 1, j) + g(i, j - 1) + g(i, j + 1)) / 4; out[j * GW + i] = val + (nb - val) * VOLUME_CONST.smoothing;
     }
     G.set(out);
   }
