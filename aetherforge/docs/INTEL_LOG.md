@@ -4,6 +4,21 @@ One entry per script, following `DISCOVERY_AND_FINALISATION.md`. Newest first.
 
 ---
 
+## 016 · Physical/visual separation and campfire model · 2026-12-10 · status: built and tested, values ASSUMED
+
+Branch: `fire-physics-separation`.
+
+- Flame-size control is render-only (runtime and Live Scene). Same fire at 100% and 250%: identical state.
+- Hidden fire constants named in `FIRE_CONST`, labelled ASSUMED or ARTISTIC. Values unchanged.
+- Renamed: `heatOutput` → `heatIntensity` (0–1, not kW), `flicker` → `turbulence`, `flameRate` → `flameParcelRate`, `flameHeight` tendency → `flameLaunchScale`. The `flameHeight` measurement keeps its name.
+- New script `element.campfire`: 0.5 m, 5 kg dry pine, mass loss 0.003 kg/s, heat of combustion 15.6 MJ/kg (NIST crib, not campfire), 50 sim units per metre. All ASSUMED.
+- Flame length from Heskestad (equation verified in NUREG-1824 §5.4 by the project owner; campfire use not validated). The visible flame tip is steered to follow it. Tip/length 0.97–1.01 through the burn for two seeds.
+- Mass-model consistency: heat follows the constant mass loss; Q includes the same ASSUMED humidity damping as the heat. At default world humidity this cuts Q by about 31% (flame length 0.43 m instead of 0.58 m).
+- Motion Studio V13: fire choice (test fire default, or campfire). Published.
+- Tests: all node tests, campfire (7), browser click-through (50 checks; 32/32 in-browser) pass. Test fire unchanged (hash c79c2efd). Studio fire-off hash still matches V12.
+
+Open: constant mass loss (a real fire declines; needs a measured curve, K01), the humidity damping (replace with fuel moisture, K24), flame/ember/smoke values (K08–K22), pixels per metre from the Studio camera (K25), and the tip-to-Heskestad mapping (assumed).
+
 ## 015 · Motion Studio fire test drive 001 (SAMPLE data) · 2026-12-09 · status: process check, not evidence
 
 - Ran the same fire script inside Motion Studio V13 (bundled runtime, fire off by default). V12 and V13 with fire off share state hash 9be17165.
