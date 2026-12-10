@@ -1,0 +1,484 @@
+{
+  "schema": "aetherforge.script",
+  "version": "1.1",
+  "id": "structure.tree",
+  "name": "Tree (generated)",
+  "revision": 1,
+  "status": "draft",
+  "type": "structure",
+  "defaultOn": false,
+  "description": "A generated tree: 4 trunk segments, 9 branches, 24 twigs and 18 leaf clusters. Each part has a material and a state. It senses heat, flame contact, embers, wind and wetness, and fire spreads between parts and from other fires. Burning parts give off heat, smoke and embers. Every value is ASSUMED or ARTISTIC; nothing here is validated against a real tree or wood combustion. Placed 50 units from the campfire by default. Statistical behaviour across seeds (tests/test-tree-statistics.mjs): the trunk base catches before the top in most runs; 200 units downwind in strong wind the tree catches in about half of runs (all or nothing) and then the canopy goes first.",
+  "author": "AetherForge",
+  "created": "2026-12-10",
+  "setup": {
+    "at": [
+      300,
+      520
+    ],
+    "layout": {
+      "kind": "tree",
+      "trunkHeight": 150
+    },
+    "partLimit": 120
+  },
+  "senses": [
+    "heat",
+    "flameContact",
+    "emberLanding",
+    "wind",
+    "wetness"
+  ],
+  "writes": [
+    "heat",
+    "smoke"
+  ],
+  "materials": {
+    "bark": {
+      "moistureContent": {
+        "value": 0.3,
+        "unit": "dry-basis fraction",
+        "label": "assumed",
+        "note": "living wood; placeholder"
+      },
+      "ignitionHeat": {
+        "value": 0.55,
+        "unit": "heat field units (0-1)",
+        "label": "assumed",
+        "note": "heat field value that starts the drying-to-smouldering transition; replace with a heat flux in kW/m2"
+      },
+      "burnTime": {
+        "value": 240,
+        "unit": "s",
+        "label": "assumed",
+        "note": "time a part stays in flaming before char"
+      },
+      "charRate": {
+        "value": 0.002,
+        "unit": "fraction/s",
+        "label": "assumed"
+      },
+      "stiffness": {
+        "value": 0.95,
+        "unit": "0-1",
+        "label": "artistic",
+        "note": "resistance to wind bending"
+      },
+      "ashTime": {
+        "value": 100000,
+        "unit": "s",
+        "label": "assumed",
+        "note": "a trunk chars and stays charred"
+      }
+    },
+    "twig": {
+      "moistureContent": {
+        "value": 0.25,
+        "unit": "dry-basis fraction",
+        "label": "assumed"
+      },
+      "ignitionHeat": {
+        "value": 0.4,
+        "unit": "heat field units (0-1)",
+        "label": "assumed"
+      },
+      "burnTime": {
+        "value": 60,
+        "unit": "s",
+        "label": "assumed"
+      },
+      "charRate": {
+        "value": 0.008,
+        "unit": "fraction/s",
+        "label": "assumed"
+      },
+      "stiffness": {
+        "value": 0.5,
+        "unit": "0-1",
+        "label": "artistic"
+      },
+      "ashTime": {
+        "value": 600,
+        "unit": "s",
+        "label": "assumed"
+      }
+    },
+    "leaf": {
+      "moistureContent": {
+        "value": 0.6,
+        "unit": "dry-basis fraction",
+        "label": "assumed",
+        "note": "green leaves; wetter than wood"
+      },
+      "ignitionHeat": {
+        "value": 0.3,
+        "unit": "heat field units (0-1)",
+        "label": "assumed"
+      },
+      "burnTime": {
+        "value": 8,
+        "unit": "s",
+        "label": "assumed"
+      },
+      "charRate": {
+        "value": 0.05,
+        "unit": "fraction/s",
+        "label": "assumed"
+      },
+      "stiffness": {
+        "value": 0.1,
+        "unit": "0-1",
+        "label": "artistic"
+      },
+      "ashTime": {
+        "value": 120,
+        "unit": "s",
+        "label": "assumed"
+      }
+    },
+    "limb": {
+      "moistureContent": {
+        "value": 0.3,
+        "unit": "dry-basis fraction",
+        "label": "assumed",
+        "note": "living wood; placeholder"
+      },
+      "ignitionHeat": {
+        "value": 0.55,
+        "unit": "heat field units (0-1)",
+        "label": "assumed",
+        "note": "heat field value that starts the drying-to-smouldering transition; replace with a heat flux in kW/m2"
+      },
+      "burnTime": {
+        "value": 240,
+        "unit": "s",
+        "label": "assumed",
+        "note": "time a part stays in flaming before char"
+      },
+      "charRate": {
+        "value": 0.002,
+        "unit": "fraction/s",
+        "label": "assumed"
+      },
+      "stiffness": {
+        "value": 0.6,
+        "unit": "0-1",
+        "label": "artistic",
+        "note": "branches bend more than the trunk"
+      },
+      "ashTime": {
+        "value": 100000,
+        "unit": "s",
+        "label": "assumed",
+        "note": "branches char and stay charred"
+      }
+    }
+  },
+  "parts": [
+    {
+      "id": "trunk",
+      "kind": "trunk",
+      "count": 4,
+      "material": "bark"
+    },
+    {
+      "id": "branch",
+      "kind": "branch",
+      "count": 9,
+      "material": "limb",
+      "attachedTo": "trunk"
+    },
+    {
+      "id": "twig",
+      "kind": "twig",
+      "count": 24,
+      "material": "twig",
+      "attachedTo": "branch"
+    },
+    {
+      "id": "leafcl",
+      "kind": "leafCluster",
+      "count": 18,
+      "material": "leaf",
+      "attachedTo": "twig"
+    }
+  ],
+  "states": {
+    "intact": {
+      "look": {
+        "colour": "#4a7a3a",
+        "note": "artistic"
+      }
+    },
+    "drying": {
+      "look": {
+        "colour": "#8a7a3a",
+        "note": "artistic"
+      }
+    },
+    "smouldering": {
+      "writes": {
+        "heat": 0.25,
+        "smoke": 0.6
+      },
+      "look": {
+        "glow": "#c8501e",
+        "note": "artistic"
+      }
+    },
+    "flaming": {
+      "writes": {
+        "heat": 0.9,
+        "smoke": 0.3
+      },
+      "spawns": {
+        "embers": {
+          "rate": 0.4,
+          "label": "assumed"
+        }
+      },
+      "look": {
+        "flame": true
+      }
+    },
+    "charred": {
+      "writes": {
+        "heat": 0.05,
+        "smoke": 0.1
+      },
+      "look": {
+        "colour": "#1a1a1a",
+        "note": "artistic"
+      }
+    },
+    "ash": {
+      "terminal": true,
+      "look": {
+        "colour": "#6a6a6a",
+        "note": "artistic"
+      }
+    }
+  },
+  "initialState": "intact",
+  "transitions": [
+    {
+      "from": "intact",
+      "to": "drying",
+      "when": {
+        "sense": "heat",
+        "above": 0.15,
+        "for": 3
+      },
+      "label": "assumed"
+    },
+    {
+      "from": "drying",
+      "to": "intact",
+      "when": {
+        "sense": "heat",
+        "below": 0.05,
+        "for": 6
+      },
+      "label": "assumed",
+      "note": "cools back down if the heat goes away"
+    },
+    {
+      "from": "drying",
+      "to": "smouldering",
+      "when": {
+        "sense": "heat",
+        "aboveMaterial": "ignitionHeat",
+        "for": 4
+      },
+      "label": "assumed"
+    },
+    {
+      "from": "smouldering",
+      "to": "flaming",
+      "when": {
+        "any": [
+          {
+            "sense": "flameContact",
+            "above": 0.5
+          },
+          {
+            "sense": "emberLanding",
+            "above": 0.5
+          }
+        ]
+      },
+      "label": "assumed"
+    },
+    {
+      "from": "flaming",
+      "to": "charred",
+      "when": {
+        "elapsedInState": {
+          "atLeastMaterial": "burnTime"
+        }
+      },
+      "label": "assumed"
+    },
+    {
+      "from": "charred",
+      "to": "ash",
+      "when": {
+        "elapsedInState": {
+          "atLeastMaterial": "ashTime"
+        }
+      },
+      "label": "assumed"
+    }
+  ],
+  "reactions": [
+    {
+      "when": {
+        "sense": "wetness",
+        "above": 0.5
+      },
+      "change": {
+        "material": "*",
+        "tendency": "ignitionHeat",
+        "times": 1.6
+      },
+      "label": "assumed",
+      "note": "wet parts need more heat to ignite"
+    }
+  ],
+  "tests": [
+    {
+      "name": "beside the fire, the base of the trunk has caught within 200 s",
+      "seconds": 200,
+      "with": [
+        "element.campfire"
+      ],
+      "structureAt": [
+        275,
+        520
+      ],
+      "setup": {
+        "wind": 0,
+        "gust": 0,
+        "spread": 8,
+        "sun": 0.2
+      },
+      "measure": "baseIgnited:trunk",
+      "expect": {
+        "op": "==",
+        "value": 1
+      }
+    },
+    {
+      "name": "beside the fire, nearly every part catches (50 or more of 55)",
+      "seconds": 600,
+      "with": [
+        "element.campfire"
+      ],
+      "structureAt": [
+        275,
+        520
+      ],
+      "setup": {
+        "wind": 0,
+        "gust": 0,
+        "spread": 8,
+        "sun": 0.2
+      },
+      "measure": "partsIgnited",
+      "expect": {
+        "op": ">=",
+        "value": 50
+      }
+    },
+    {
+      "name": "a burnt trunk is charred and stays charred (it does not turn to ash)",
+      "seconds": 900,
+      "with": [
+        "element.campfire"
+      ],
+      "structureAt": [
+        275,
+        520
+      ],
+      "setup": {
+        "wind": 0,
+        "gust": 0,
+        "spread": 8,
+        "sun": 0.2
+      },
+      "measure": "partsInState:trunk:charred",
+      "expect": {
+        "op": ">=",
+        "value": 3
+      }
+    },
+    {
+      "name": "a tree 345 units from the fire is untouched within 10 minutes, even in strong wind",
+      "seconds": 600,
+      "with": [
+        "element.campfire"
+      ],
+      "structureAt": [
+        595,
+        520
+      ],
+      "setup": {
+        "wind": 0.6,
+        "gust": 0,
+        "spread": 8,
+        "sun": 0.2
+      },
+      "measure": "partsIgnited",
+      "expect": {
+        "op": "==",
+        "value": 0
+      }
+    },
+    {
+      "name": "100 units downwind embers and wind light the tree; upwind they do not",
+      "seconds": 600,
+      "with": [
+        "element.campfire"
+      ],
+      "structureAt": [
+        350,
+        520
+      ],
+      "setup": {
+        "wind": 0.6,
+        "gust": 0,
+        "spread": 8,
+        "sun": 0.2,
+        "dir": 1
+      },
+      "compare": {
+        "setup": {
+          "wind": 0.6,
+          "gust": 0,
+          "spread": 8,
+          "sun": 0.2,
+          "dir": -1
+        }
+      },
+      "measure": "partsIgnited",
+      "expect": {
+        "op": ">",
+        "value": 0
+      }
+    },
+    {
+      "name": "wind bends branches more than the trunk",
+      "seconds": 20,
+      "setup": {
+        "wind": 0.6,
+        "gust": 0,
+        "spread": 8,
+        "sun": 0.2
+      },
+      "measure": "swayRatio:branch:trunk",
+      "expect": {
+        "op": ">",
+        "value": 2
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "animal.gecko",
+  "name": "Gecko \u00b7 Environmental explorer",
+  "autonomyTier": 2,
+  "profileModule": "../src/entities/geckoProfile.js",
+  "adapterModule": "../src/adapters/GeckoAdapter.js",
+  "senses": [
+    "temperature",
+    "light",
+    "cover",
+    "threat",
+    "available space"
+  ],
+  "decisionStrategy": "utility-selector",
+  "schemaVersion": "0.1",
+  "entityType": "animal",
+  "perceptionCapabilities": [
+    "temperature",
+    "light",
+    "cover",
+    "threat",
+    "available space"
+  ],
+  "behaviourIds": [
+    "bask",
+    "shade",
+    "shelter",
+    "explore",
+    "observe",
+    "retreat"
+  ],
+  "simulationAdapter": "GeckoAdapter"
+}

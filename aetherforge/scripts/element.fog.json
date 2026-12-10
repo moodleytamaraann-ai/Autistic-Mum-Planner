@@ -1,0 +1,106 @@
+{
+  "schema": "aetherforge.script",
+  "version": "1.0",
+  "id": "element.fog",
+  "name": "Ground fog",
+  "revision": 1,
+  "status": "draft",
+  "type": "volume",
+  "description": "Fog that condenses where ground-cooled air passes its dew point, drifts slowly, pools near the ground and burns off in sunlight.",
+  "author": "AetherForge",
+  "created": "2026-12-09",
+  "setup": {
+    "mode": "everywhere"
+  },
+  "senses": [
+    "temperature",
+    "humidity",
+    "wind",
+    "light"
+  ],
+  "writes": [
+    "fog"
+  ],
+  "tendencies": {
+    "condense": {
+      "value": 0.9,
+      "label": "assumed",
+      "note": "growth per unit supersaturation; humidity itself comes from the Magnus formula in the host"
+    },
+    "evaporate": {
+      "value": 0.35,
+      "label": "assumed"
+    },
+    "sunBurnOff": {
+      "value": 0.16,
+      "label": "assumed"
+    },
+    "settle": {
+      "value": 5,
+      "label": "assumed",
+      "note": "droplets sink slowly"
+    },
+    "driftScale": {
+      "value": 0.25,
+      "label": "artistic",
+      "note": "keeps fog on screen"
+    },
+    "moistureBonus": {
+      "value": 0,
+      "label": "assumed"
+    },
+    "obscures": {
+      "value": 0.9,
+      "label": "assumed"
+    }
+  },
+  "reactions": [],
+  "tests": [
+    {
+      "name": "forms in humid, dim, cool air",
+      "seconds": 40,
+      "setup": {
+        "spread": 2.5,
+        "sun": 0.1,
+        "wind": 0.1
+      },
+      "measure": "total",
+      "expect": {
+        "op": ">",
+        "value": 20
+      }
+    },
+    {
+      "name": "does not form in dry sunny air",
+      "seconds": 40,
+      "setup": {
+        "spread": 8,
+        "sun": 0.9,
+        "wind": 0.1
+      },
+      "measure": "total",
+      "expect": {
+        "op": "<",
+        "value": 1
+      }
+    },
+    {
+      "name": "pools near the ground",
+      "seconds": 40,
+      "setup": {
+        "spread": 2.5,
+        "sun": 0.1,
+        "wind": 0.1
+      },
+      "measure": "lowFraction",
+      "expect": {
+        "op": ">",
+        "value": 0.75
+      }
+    }
+  ],
+  "look": {
+    "draw": "volume",
+    "colour": "#cdd6e4"
+  }
+}

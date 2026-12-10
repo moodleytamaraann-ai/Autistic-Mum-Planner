@@ -1,0 +1,128 @@
+{
+  "id": "fewc109-burn-curve",
+  "label": "source-derived (shape only, wood crib)",
+  "source": {
+    "name": "NIST Fire Calorimetry Database, test FEWC109 (wood crib, cellulose)",
+    "url": "https://www.nist.gov/el/fcd/wildland-urban-interface-fire-smoke-characterization/fewc109",
+    "data_file": "1717695883_FEWC109.csv",
+    "table": "Table 2: PHRR 343 \u00b1 18 kW at 5.88 min; THR 313 \u00b1 17 MJ; net mass 20.042 kg; effective heat of combustion 15.60 \u00b1 0.84 MJ/kg; soot yield 0.00076 \u00b1 0.00032 kg/kg; water suppression at 30.05 min"
+  },
+  "method": "HRR from ignition to water suppression, 31 s centred moving average, normalised by its peak; fraction burned = cumulative heat / total heat to suppression. Integrated heat 312 MJ (table 313 MJ); implied mass 20.0 kg (gravimetric 20.04 kg).",
+  "applicability": "Wood crib with gel-pack ignition, 20.8 kg, under a 3 m hood. NOT a campfire measurement. Used as the burn SHAPE for the campfire until a campfire curve is found.",
+  "curve_fraction_burned_vs_relative_HRR": [
+    [
+      0,
+      0.001
+    ],
+    [
+      0.005,
+      0.117
+    ],
+    [
+      0.01,
+      0.24
+    ],
+    [
+      0.02,
+      0.347
+    ],
+    [
+      0.03,
+      0.425
+    ],
+    [
+      0.05,
+      0.661
+    ],
+    [
+      0.075,
+      0.872
+    ],
+    [
+      0.1,
+      0.963
+    ],
+    [
+      0.125,
+      0.996
+    ],
+    [
+      0.15,
+      0.993
+    ],
+    [
+      0.2,
+      0.938
+    ],
+    [
+      0.25,
+      0.919
+    ],
+    [
+      0.3,
+      0.86
+    ],
+    [
+      0.35,
+      0.843
+    ],
+    [
+      0.4,
+      0.837
+    ],
+    [
+      0.45,
+      0.849
+    ],
+    [
+      0.5,
+      0.856
+    ],
+    [
+      0.55,
+      0.831
+    ],
+    [
+      0.6,
+      0.806
+    ],
+    [
+      0.65,
+      0.781
+    ],
+    [
+      0.7,
+      0.735
+    ],
+    [
+      0.75,
+      0.702
+    ],
+    [
+      0.8,
+      0.646
+    ],
+    [
+      0.85,
+      0.54
+    ],
+    [
+      0.9,
+      0.35
+    ],
+    [
+      0.95,
+      0.209
+    ],
+    [
+      0.98,
+      0.144
+    ],
+    [
+      1.0,
+      0.112
+    ]
+  ],
+  "time_factor_H": 1.572,
+  "note": "H = integral of 1/shape over burned fraction 0.005 to 0.98. Burn time = fuel mass / peak mass loss \u00d7 H."
+}

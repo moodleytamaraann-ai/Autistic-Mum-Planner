@@ -1,0 +1,112 @@
+script_or_area,where,value_name,value,unit,label,note,evidence_needed
+structure.tree,material bark,moistureContent,0.3,dry-basis fraction,assumed,living wood; placeholder,Not validated; needs wood-specific source
+structure.tree,material bark,ignitionHeat,0.55,heat field units (0-1),assumed,heat field value that starts the drying-to-smouldering transition; replace with a heat flux in kW/m2,Not validated; needs wood-specific source
+structure.tree,material bark,burnTime,240,s,assumed,time a part stays in flaming before char,Not validated; needs wood-specific source
+structure.tree,material bark,charRate,0.002,fraction/s,assumed,,Not validated; needs wood-specific source
+structure.tree,material bark,stiffness,0.95,0-1,artistic,resistance to wind bending,Not validated; needs wood-specific source
+structure.tree,material bark,ashTime,100000,s,assumed,a trunk chars and stays charred,Not validated; needs wood-specific source
+structure.tree,material twig,moistureContent,0.25,dry-basis fraction,assumed,,Not validated; needs wood-specific source
+structure.tree,material twig,ignitionHeat,0.4,heat field units (0-1),assumed,,Not validated; needs wood-specific source
+structure.tree,material twig,burnTime,60,s,assumed,,Not validated; needs wood-specific source
+structure.tree,material twig,charRate,0.008,fraction/s,assumed,,Not validated; needs wood-specific source
+structure.tree,material twig,stiffness,0.5,0-1,artistic,,Not validated; needs wood-specific source
+structure.tree,material twig,ashTime,600,s,assumed,,Not validated; needs wood-specific source
+structure.tree,material leaf,moistureContent,0.6,dry-basis fraction,assumed,green leaves; wetter than wood,Not validated; needs wood-specific source
+structure.tree,material leaf,ignitionHeat,0.3,heat field units (0-1),assumed,,Not validated; needs wood-specific source
+structure.tree,material leaf,burnTime,8,s,assumed,,Not validated; needs wood-specific source
+structure.tree,material leaf,charRate,0.05,fraction/s,assumed,,Not validated; needs wood-specific source
+structure.tree,material leaf,stiffness,0.1,0-1,artistic,,Not validated; needs wood-specific source
+structure.tree,material leaf,ashTime,120,s,assumed,,Not validated; needs wood-specific source
+structure.tree,material limb,moistureContent,0.3,dry-basis fraction,assumed,living wood; placeholder,Not validated; needs wood-specific source
+structure.tree,material limb,ignitionHeat,0.55,heat field units (0-1),assumed,heat field value that starts the drying-to-smouldering transition; replace with a heat flux in kW/m2,Not validated; needs wood-specific source
+structure.tree,material limb,burnTime,240,s,assumed,time a part stays in flaming before char,Not validated; needs wood-specific source
+structure.tree,material limb,charRate,0.002,fraction/s,assumed,,Not validated; needs wood-specific source
+structure.tree,material limb,stiffness,0.6,0-1,artistic,branches bend more than the trunk,Not validated; needs wood-specific source
+structure.tree,material limb,ashTime,100000,s,assumed,branches char and stay charred,Not validated; needs wood-specific source
+structure.tree,state smouldering,writes heat,0.25,0-1 field units,assumed,output while in this state,Needs heat flux / emission data
+structure.tree,state smouldering,writes smoke,0.6,0-1 field units,assumed,output while in this state,Needs heat flux / emission data
+structure.tree,state flaming,writes heat,0.9,0-1 field units,assumed,output while in this state,Needs heat flux / emission data
+structure.tree,state flaming,writes smoke,0.3,0-1 field units,assumed,output while in this state,Needs heat flux / emission data
+structure.tree,state flaming,embers rate,0.4,per s per part,assumed,,Needs ember production data
+structure.tree,state charred,writes heat,0.05,0-1 field units,assumed,output while in this state,Needs heat flux / emission data
+structure.tree,state charred,writes smoke,0.1,0-1 field units,assumed,output while in this state,Needs heat flux / emission data
+structure.tree,transition 1,intact → drying,"{""sense"": ""heat"", ""above"": 0.15, ""for"": 3}",,assumed,,Rule; thresholds assumed
+structure.tree,transition 2,drying → intact,"{""sense"": ""heat"", ""below"": 0.05, ""for"": 6}",,assumed,cools back down if the heat goes away,Rule; thresholds assumed
+structure.tree,transition 3,drying → smouldering,"{""sense"": ""heat"", ""aboveMaterial"": ""ignitionHeat"", ""for"": 4}",,assumed,,Rule; thresholds assumed
+structure.tree,transition 4,smouldering → flaming,"{""any"": [{""sense"": ""flameContact"", ""above"": 0.5}, {""sense"": ""emberLanding"", ""above"": 0.5}]}",,assumed,,Rule; thresholds assumed
+structure.tree,transition 5,flaming → charred,"{""elapsedInState"": {""atLeastMaterial"": ""burnTime""}}",,assumed,,Rule; thresholds assumed
+structure.tree,transition 6,charred → ash,"{""elapsedInState"": {""atLeastMaterial"": ""ashTime""}}",,assumed,,Rule; thresholds assumed
+structure.tree,setup,parts,"4 trunk, 9 branch, 24 twig, 18 leaf clusters",count,artistic,layout,Generated by a seeded layout
+creature.gecko,transition 1,calm → alert,"{""sense"": ""disturbance"", ""above"": 0.3}",,assumed,a blast or impact nearby,Behaviour research
+creature.gecko,transition 2,alert → calm,"{""all"": [{""elapsedInState"": {""atLeast"": 8}}, {""sense"": ""disturbance"", ""below"": 0.05}]}",,assumed,calms after 8 s of quiet,Behaviour research
+creature.gecko,transition 3,calm → scorched,"{""sense"": ""heat"", ""above"": 0.35, ""for"": 1.5}",,assumed,held in strong heat,Behaviour research
+creature.gecko,transition 4,alert → scorched,"{""sense"": ""heat"", ""above"": 0.35, ""for"": 1.5}",,assumed,,Behaviour research
+creature.gecko,transition 5,scorched → calm,"{""all"": [{""elapsedInState"": {""atLeast"": 30}}, {""sense"": ""heat"", ""below"": 0.05}]}",,assumed,recovers after 30 s away from heat,Behaviour research
+creature.gecko,behaviour bask,term state:scorched,-0.3,score weight,assumed,state feeds the decision,Behaviour research
+creature.gecko,behaviour shelter,term state:scorched,0.5,score weight,assumed,state feeds the decision,Behaviour research
+creature.gecko,behaviour retreat,term state:alert,0.25,score weight,assumed,state feeds the decision,Behaviour research
+runtime,FIRE_CONST,humidityThreshold,0.55,,ASSUMED,ambient RH where damping starts,"In code; documented, not sourced"
+runtime,FIRE_CONST,humiditySpan,0.6,,ASSUMED,RH range over which damping rises to full,"In code; documented, not sourced"
+runtime,FIRE_CONST,windBurnFactor,0.3,,ASSUMED,extra burn per unit of normalised wind,"In code; documented, not sourced"
+runtime,FIRE_CONST,smoulderFuel,0.25,,ASSUMED,fuel fraction below which the fire smoulders,"In code; documented, not sourced"
+runtime,FIRE_CONST,outFuel,0.02,,ASSUMED,fuel fraction below which the fire is out,"In code; documented, not sourced"
+runtime,FIRE_CONST,smoulderLive,0.35,,ASSUMED,share of heat still given off while smouldering,"In code; documented, not sourced"
+runtime,FIRE_CONST,smokePerYield,0.03,,ASSUMED,converts smokeYield to a paint value (unit undefined; see Register P21),"In code; documented, not sourced"
+runtime,FIRE_CONST,buoyancyScale,0.35,,ASSUMED,share of buoyancy applied to flame parcels (see Register P10),"In code; documented, not sourced"
+runtime,FIRE_CONST,emberCoolGround,2.5,,ASSUMED,"ember cooling time on the ground, as a multiple of emberLife","In code; documented, not sourced"
+runtime,FIRE_CONST,emberCoolAir,0.8,,ASSUMED,"ember cooling time in air, as a multiple of emberLife","In code; documented, not sourced"
+runtime,FIRE_CONST,emberSizeMin,1.6,,ARTISTIC,smallest ember drawn (px),"In code; documented, not sourced"
+runtime,FIRE_CONST,emberSizeRange,2.0,,ARTISTIC,extra random ember size (px),"In code; documented, not sourced"
+runtime,FIRE_CONST,emberPaintRadius,14.0,,ARTISTIC,radius of the heat an ember gives (sim px),"In code; documented, not sourced"
+runtime,WIND_CONST,fullWindSpeed,220.0,,ASSUMED,simulation px/s at wind control = 1 (Register V035; not m/s),"In code; documented, not sourced"
+runtime,WIND_CONST,gustNoise,0.45,,ASSUMED,strength of the random gust term,"In code; documented, not sourced"
+runtime,WIND_CONST,gustMin,-0.7,,ASSUMED,limits of the gust factor,"In code; documented, not sourced"
+runtime,WIND_CONST,gustMax,1.2,,ASSUMED,limits of the gust factor,"In code; documented, not sourced"
+runtime,WIND_CONST,profileRefHeight,150.0,,ASSUMED,height (sim units) where the wind profile equals 1,"In code; documented, not sourced"
+runtime,WIND_CONST,profileMin,0.18,,ASSUMED,limits of the height profile,"In code; documented, not sourced"
+runtime,WIND_CONST,profileMax,1.25,,ASSUMED,limits of the height profile,"In code; documented, not sourced"
+runtime,WIND_CONST,columnReach,420.0,,ARTISTIC,height (sim units) above which a rising/sinking column has no effect,"In code; documented, not sourced"
+runtime,WIND_CONST,columnSpin,0.2,,ARTISTIC,sideways pull of a column relative to its vertical speed,"In code; documented, not sourced"
+runtime,WIND_CONST,columnBaseHeight,60.0,,ARTISTIC,height below which the column pulls sideways,"In code; documented, not sourced"
+runtime,WIND_CONST,wakeTopMargin,40.0,,ARTISTIC,how far above an obstacle the wake still acts (sim units),"In code; documented, not sourced"
+runtime,WIND_CONST,liftZoneBefore,-20.0,,ARTISTIC,where wind lifts over an obstacle,"In code; documented, not sourced"
+runtime,WIND_CONST,liftZoneAfter,10.0,,ARTISTIC,where wind lifts over an obstacle,"In code; documented, not sourced"
+runtime,WIND_CONST,liftZoneTop,5.0,,ARTISTIC,where wind lifts over an obstacle,"In code; documented, not sourced"
+runtime,WIND_CONST,liftZoneHeight,70.0,,ARTISTIC,where wind lifts over an obstacle,"In code; documented, not sourced"
+runtime,PARTICLE_CONST,emitCap,1200.0,,CONTROL,"most parcels alive, and the most emissions carried over a step","In code; documented, not sourced"
+runtime,PARTICLE_CONST,emitBacklogCap,3.0,,CONTROL,"most parcels alive, and the most emissions carried over a step","In code; documented, not sourced"
+runtime,PARTICLE_CONST,spawnSpreadX,8.0,,ARTISTIC,sideways scatter of a new parcel (sim units),"In code; documented, not sourced"
+runtime,PARTICLE_CONST,spawnSpeedX,20.0,,ARTISTIC,sideways speed scatter of a new parcel,"In code; documented, not sourced"
+runtime,PARTICLE_CONST,spawnRise,30.0,,ARTISTIC,starting upward speed of a new parcel,"In code; documented, not sourced"
+runtime,PARTICLE_CONST,spawnRiseScatter,30.0,,ARTISTIC,starting upward speed of a new parcel,"In code; documented, not sourced"
+runtime,PARTICLE_CONST,sizeBase,0.7,,ARTISTIC,size scatter of a new parcel,"In code; documented, not sourced"
+runtime,PARTICLE_CONST,sizeScatter,0.6,,ARTISTIC,size scatter of a new parcel,"In code; documented, not sourced"
+runtime,PARTICLE_CONST,turbulenceX,1.1,,ASSUMED,sideways and vertical share of the turbulence term,"In code; documented, not sourced"
+runtime,PARTICLE_CONST,turbulenceY,0.85,,ASSUMED,sideways and vertical share of the turbulence term,"In code; documented, not sourced"
+runtime,PARTICLE_CONST,edgeMargin,40.0,,CONTROL,parcels are removed this far outside the scene,"In code; documented, not sourced"
+runtime,PARTICLE_CONST,groundDrag,0.96,,ASSUMED,sideways speed kept when a parcel touches the ground,"In code; documented, not sourced"
+runtime,PARTICLE_CONST,obstacleTopBand,14.0,,ASSUMED,parcel response to an obstacle,"In code; documented, not sourced"
+runtime,PARTICLE_CONST,obstacleTopBounce,0.3,,ASSUMED,parcel response to an obstacle,"In code; documented, not sourced"
+runtime,PARTICLE_CONST,obstacleSideBounce,0.2,,ASSUMED,parcel response to an obstacle,"In code; documented, not sourced"
+runtime,PARTICLE_CONST,pathFlowBase,85.0,,ARTISTIC,how a drawn path steers parcels,"In code; documented, not sourced"
+runtime,PARTICLE_CONST,pathFlowTurbulence,0.5,,ARTISTIC,how a drawn path steers parcels,"In code; documented, not sourced"
+runtime,PARTICLE_CONST,pathGuide,1.8,,ARTISTIC,how a drawn path steers parcels,"In code; documented, not sourced"
+runtime,PARTICLE_CONST,pathPull,0.45,,ARTISTIC,how a drawn path steers parcels,"In code; documented, not sourced"
+runtime,PARTICLE_CONST,pathPullAge,0.15,,ARTISTIC,how a drawn path steers parcels,"In code; documented, not sourced"
+runtime,PARTICLE_CONST,pathRiseShare,0.7,,ARTISTIC,how a drawn path steers parcels,"In code; documented, not sourced"
+runtime,VOLUME_CONST,nearInfluenceMin,0.15,,ASSUMED,"below this influence a ""near"" volume (mist over a pond) fades away","In code; documented, not sourced"
+runtime,VOLUME_CONST,nearEvaporateExtra,0.1,,ASSUMED,extra evaporation rate outside the influence,"In code; documented, not sourced"
+runtime,VOLUME_CONST,smoothing,0.036,,ARTISTIC,share of neighbour averaging per step (numerical smoothing),"In code; documented, not sourced"
+runtime,STRUCT_CONST,heatReach,2.5,,ASSUMED,a burning part's heat reaches this many part radii,"In code; documented, not sourced"
+runtime,STRUCT_CONST,contactRange,6.0,,ASSUMED,sim units beyond touching at which a flaming neighbour counts as flame contact,"In code; documented, not sourced"
+runtime,STRUCT_CONST,smokePaint,0.03,,ARTISTIC,converts a state's smoke output (0 to 1) to a paint value,"In code; documented, not sourced"
+runtime,STRUCT_CONST,emberCap,200.0,,CONTROL,most embers alive per structure,"In code; documented, not sourced"
+runtime,STRUCT_CONST,emberRiseMin,40.0,,ASSUMED,same ember motion as the fire engine,"In code; documented, not sourced"
+runtime,STRUCT_CONST,emberRiseRange,60.0,,ASSUMED,same ember motion as the fire engine,"In code; documented, not sourced"
+runtime,STRUCT_CONST,emberDrift,0.35,,ASSUMED,same ember motion as the fire engine,"In code; documented, not sourced"
+runtime,STRUCT_CONST,emberFall,25.0,,ASSUMED,same ember motion as the fire engine,"In code; documented, not sourced"
+runtime,STRUCT_CONST,emberCool,2.5,,ASSUMED,same ember motion as the fire engine,"In code; documented, not sourced"
+runtime,STRUCT_CONST,emberHeat,0.6,,ASSUMED,same ember motion as the fire engine,"In code; documented, not sourced"
+runtime,STRUCT_CONST,emberPaintRadius,14.0,,ASSUMED,same ember motion as the fire engine,"In code; documented, not sourced"
+runtime,STRUCT_CONST,layoutBranchSide,0.8,,ARTISTIC,how branches sit on the trunk,"In code; documented, not sourced"
+runtime,STRUCT_CONST,layoutBranchLift,0.4,,ARTISTIC,how branches sit on the trunk,"In code; documented, not sourced"
