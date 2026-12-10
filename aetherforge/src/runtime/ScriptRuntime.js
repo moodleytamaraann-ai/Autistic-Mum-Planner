@@ -248,7 +248,7 @@ class FireEngine {
     this.src = { ...pointOf(world, s.at || 'smokeSource') };
     this.fuel = clamp(s.fuel ?? 1, 0, 1); this.stage = this.fuel > .02 ? 'flame' : 'out';
     this.heatNow = 0; this.damp = 0; this.p = []; this.acc = 0; this.emberAcc = 0;
-    this.flameScale = 1;   // set from the element mixer: scales flame height, heat reach and flame size
+    this.flameScale = 1;   // RENDER ONLY: set from the element mixer. Scales how the flame is drawn, never the physics.
     this.clock = 0;        // seconds, for the flicker
     const sm = world.channel('smoke'); sm.obscures = Math.max(sm.obscures, .2);
   }
@@ -266,7 +266,7 @@ class FireEngine {
     this.heatNow = heat;
     // 2. heat and smoke go into the shared fields
     this.clock += dt;
-    const fs = (this.flameScale ?? 1) * (1 + eff('flickerDepth') * Math.sin(2 * Math.PI * eff('flickerHz') * this.clock));   // flicker: deterministic pulse of the flame height
+    const fs = 1 + eff('flickerDepth') * Math.sin(2 * Math.PI * eff('flickerHz') * this.clock);   // flicker: deterministic pulse of the flame height. The visual flame-size control (this.flameScale) is render-only and does not enter the physics.
     if (heat > .01) paint(w, 'heat', src.x, src.y - 4, heat, eff('heatRadius') * fs);
     if (live > 0) paint(w, 'smoke', src.x, src.y - 12, .03 * eff('smokeYield') * live * mix, eff('heatRadius') * .8, true);
     // 3. flames: hot parcels that rise, lean with the wind and die young

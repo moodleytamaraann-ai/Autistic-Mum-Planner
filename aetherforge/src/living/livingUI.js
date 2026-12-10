@@ -282,7 +282,10 @@ if (root) {
     if (arrows) { ctx.strokeStyle = 'rgba(160,220,235,.55)'; ctx.fillStyle = 'rgba(160,220,235,.55)'; ctx.lineWidth = 1.2; for (let y = 60; y < GROUND; y += 70) for (let x = 40; x < W; x += 80) { const [u, v] = world.wind(x, y), m = Math.hypot(u, v); if (m < 4) continue; const k = Math.min(30, m * .25) / m; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + u * k, y + v * k); ctx.stroke(); ctx.beginPath(); ctx.arc(x + u * k, y + v * k, 2.2, 0, 6.3); ctx.fill(); } }
   }
   function drawFire(inst) {
-    for (const q of inst.p) {
+    // RENDER ONLY: the flame-size control scales the drawing about the fire's source. It never changes the physics.
+    const fsc = inst.flameScale || 1, fx = inst.src.x, fy = inst.src.y;
+    for (const q0 of inst.p) {
+      const q = { ...q0, x: fx + (q0.x - fx) * fsc, y: fy + (q0.y - fy) * fsc, size: q0.size * fsc };
       const t = clamp(q.th);
       if (q.kind === 'flame') {
         const r = q.size * (2.1 + (1 - t) * .7), al = clamp(1 - q.age / q.life) * (.6 + .35 * t);
