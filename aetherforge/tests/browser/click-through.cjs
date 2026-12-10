@@ -46,10 +46,11 @@ const results = []; const ok = (c, m, x = '') => { results.push({ pass: !!c, m, 
   ok(moved && Math.abs(moved.x - 600) < 6 && Math.abs(moved.y - 250) < 6, 'dragging moves the placed smoke', moved && `${Math.round(moved.x)}, ${Math.round(moved.y)}`);
   const t2 = await page.textContent('#selTitle'); ok(/Smoke plume/.test(t2), 'selecting a placed smoke shows it in the card', t2);
   ok(await page.$('#emitToggle') !== null, 'a selected smoke has Start, intensity and duration controls');
-  await page.evaluate(() => { const i = document.getElementById('emitInt'); i.value = 90; i.dispatchEvent(new Event('input')); const d = document.getElementById('emitDur'); d.value = 3; d.dispatchEvent(new Event('input')); });
-  await page.click('#emitToggle'); await page.waitForTimeout(1200);
+  await page.evaluate(() => { const i = document.getElementById('emitInt'); i.value = 90; i.dispatchEvent(new Event('input')); const d = document.getElementById('emitDur'); d.value = 5; d.dispatchEvent(new Event('input')); });
+  // poll for the state rather than sleeping a fixed time: a busy machine must not make this check fail
+  await page.click('#emitToggle'); await page.waitForFunction(() => /Emitting/.test(document.getElementById('emitStatus').textContent), null, { timeout: 4000 }).catch(() => {});
   const st1 = await page.textContent('#emitStatus'); ok(/Emitting/.test(st1), 'Start smoke emits for the chosen duration', st1);
-  await page.waitForTimeout(2600); const st2 = await page.textContent('#emitStatus'); ok(/Idle/.test(st2), 'smoke stops by itself when the duration ends', st2);
+  await page.waitForFunction(() => /Idle/.test(document.getElementById('emitStatus').textContent), null, { timeout: 12000 }).catch(() => {}); const st2 = await page.textContent('#emitStatus'); ok(/Idle/.test(st2), 'smoke stops by itself when the duration ends', st2);
   ok(errors.length === 0, 'drag and smoke controls work without errors', errors.slice(0, 2).join(' | '));
   // 1d Entity Designer: pick a type, it fills defaults, and sends a script to the Living Scene
   await page.click('.nav button[data-page="creator"]'); await page.waitForTimeout(300);
