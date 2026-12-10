@@ -32,6 +32,14 @@ const stepWith = (w, inst, secs, heatAt) => { for (let i = 0; i < Math.round(sec
 // ash stays where it fell, even in strong wind
 { const w = new World({ seed: 7 }); Object.assign(w.ctl, { wind: .95, gust: .8, spread: 8, sun: .7 }); w.add(gusty); const inst = w.add(leaves); const o = inst.bodies[0]; o.fsm.state = 'ash'; o.burnt = true; const x0 = o.x, y0 = o.y; for (let i = 0; i < 60 * 8; i++) w.step();
   ok(o.x === x0 && o.y === y0, 'ash does not move in a strong gusty wind', `moved ${Math.hypot(o.x - x0, o.y - y0).toFixed(1)}`); ok(inst.metric('airborne') >= 3, 'while the other leaves still lift', inst.metric('airborne') + ' airborne'); }
+// fire life cycle: validator
+{ const camp = L('element.campfire'), smoke = L('element.smoke');
+  ok(validateScript(camp).valid, 'the campfire with life-cycle states is valid', validateScript(camp).errors.join(' | '));
+  bad('states on a smoke (particles) script', smoke, s => { s.version = '1.1'; s.states = { a: {} }; s.initialState = 'a'; s.transitions = []; }, /structures, creatures, objects and fires so far/);
+  bad('a fire state that writes', camp, s => { s.states.developed.writes = { heat: .5 }; }, /fire states cannot write or spawn yet/);
+  bad('a fire condition on an unknown self quantity', camp, s => { s.transitions[0].when.sense = 'self:temperature'; }, /is not in the script's senses list/);
+  bad('a campfire with states on version 1.0', camp, s => { s.version = '1.0'; }, /fire with states needs "version": "1.1"/);
+  const plain = clone(fire); ok(validateScript(plain).valid && !plain.states, 'the test fire has no states and keeps its fuel thresholds'); }
 // built-in tests through the normal runner
 { const r = runScriptTests(leaves, { library: [gusty, fire] }); ok(r.valid && r.failed === 0, 'the leaves pass all their built-in tests (' + r.passed + '/' + (r.passed + r.failed) + ')', JSON.stringify(r.results.map(x => [x.name.slice(0, 30), x.value]))); }
 if (fails) { console.log(fails + ' FAILED'); process.exit(1); }

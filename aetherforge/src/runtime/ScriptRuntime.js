@@ -453,6 +453,9 @@ class FireEngine {
     this.ignitionFraction = s.ignitionFraction ?? .005;   // ASSUMED: share of fuel already involved at ignition (the curve is near zero at 0)
     this.curveH = this.burnCurve ? curveTimeFactor(this.burnCurve, this.ignitionFraction, 1 - FIRE_CONST.outFuel) : null;
     this.massLossNow = 0; this.Qkw = 0; this.Qpeak = 0; this.heskestadValid = false;
+    // optional life-cycle states (standard 1.1): stages driven by the fire's own quantities (self:...) instead of fixed fuel thresholds
+    if (script.states) { this.fsm = { state: script.initialState, tIn: 0, holds: [] }; this.visited = [script.initialState]; }
+    this.peakFraction = this.burnCurve ? this.burnCurve.reduce((m, p) => p[1] > m[1] ? p : m)[0] : 0;   // burned fraction where the measured curve peaks
     this.heatNow = 0; this.damp = 0; this.p = []; this.acc = 0; this.emberAcc = 0;
     this.flameScale = 1;   // RENDER ONLY: set from the element mixer. Scales how the flame is drawn, never the physics.
     this.clock = 0;        // seconds, for the flicker
@@ -476,8 +479,9 @@ class FireEngine {
       } else this.fuel = this.fuelMass ? Math.max(0, this.fuel - T.massLossRate * mix * windUse * dt / this.fuelMass)   // mass model: kg/s over the fuel mass
                                        : Math.max(0, this.fuel - T.burnRate * mix * windUse * dt);                       // fraction model (unchanged)
     }
-    this.stage = this.fuel <= FIRE_CONST.outFuel ? 'out' : this.fuel < FIRE_CONST.smoulderFuel ? 'smoulder' : 'flame';
-    const live = this.stage === 'flame' ? 1 : this.stage === 'smoulder' ? FIRE_CONST.smoulderLive : 0;
+    if (!this.fsm) this.stage = this.fuel <= FIRE_CONST.outFuel ? 'out' : this.fuel < FIRE_CONST.smoulderFuel ? 'smoulder' : 'flame';
+    else this.stage = this.fsm.state;
+    const live = this.fsm ? (this.fsm.state === 'out' ? 0 : 1) : this.stage === 'flame' ? 1 : this.stage === 'smoulder' ? FIRE_CONST.smoulderLive : 0;
     // Physical flame length (Heskestad, source-derived equation; inputs are assumed for the campfire).
     // Q (kW) = live × mass loss rate (kg/s) × heat of combustion (kJ/kg). L (m) = 0.235·Q^(2/5) − 1.02·D.
     if (this.fuelMass && this.diameter && this.heatOfCombustion) {
@@ -495,6 +499,11 @@ class FireEngine {
     const heat = this.burnCurve && this.Qpeak > 0 ? clamp(this.Qkw / this.Qpeak, 0, 1)   // curve fires: heat = Q / Q-peak, a ratio of real heat release
                : clamp(live * (this.fuelMass ? 1 : this.fuel) * eff('heatIntensity') * (1 - this.damp) * mix, 0, 1);
     this.heatNow = heat;
+    if (this.fsm) {   // life-cycle stage from the fire's own state; applied for the next step
+      const self = { heatRatio: this.Qpeak > 0 ? this.Qkw / this.Qpeak : 0, burnedFraction: 1 - this.fuel, pastPeak: 1 - this.fuel >= this.peakFraction ? 1 : 0, inFlameRange: this.heskestadValid ? 1 : 0, fuel: this.fuel };
+      const to = stateNext(this.fsm, this.script.transitions || [], dt, { sense: n => n.startsWith('self:') ? self[n.slice(5)] : senseAt(w, src.x, src.y, n), prop: () => 0 });
+      if (stateApply(this.fsm, to)) { this.visited.push(to); w.addLog(this.script.name, 'stage: ' + to); }
+    }
     // 2. heat and smoke go into the shared fields
     this.clock += dt;
     const fs = 1 + eff('flickerDepth') * Math.sin(2 * Math.PI * eff('flickerHz') * this.clock);   // flicker: deterministic pulse of the flame height. The visual flame-size control (this.flameScale) is render-only and does not enter the physics.
@@ -543,9 +552,12 @@ class FireEngine {
   }
   publicState() { return { parcels: this.p, fuel: this.fuel, stage: this.stage, tendencies: this.base }; }
   hashInto(mix) { mix(this.fuel); mix(this.p.length); for (let i = 0; i < this.p.length; i += 4) { mix(this.p[i].x); mix(this.p[i].y); } }
-  metric(name) {
+  metric(name, arg) {
     const fl = this.p.filter(q => q.kind === 'flame' && q.age > .05);
     if (name === 'fuel') return this.fuel;
+    if (name === 'everInState') return this.visited && this.visited.includes(arg) ? 1 : 0;
+    if (name === 'allStagesInOrder') { if (!this.visited) return 0; const trs = this.script.transitions || [], n = Object.keys(this.script.states).length, v = this.visited;   // every state visited once, each step along a defined transition
+      return v.length === n && new Set(v).size === n && v.every((s, i) => i === 0 || trs.some(t => t.from === v[i - 1] && t.to === s)) ? 1 : 0; }
     if (name === 'flameLengthM') return this.flameLengthM;
     if (name === 'flameRenderPx') return this.flameRenderPx;
     if (name === 'flameTipPx') return this.tipEma ?? 0;

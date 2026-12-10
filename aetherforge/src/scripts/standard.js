@@ -136,10 +136,12 @@ export const TYPES = {
 export const STRUCTURE_STATE_KEYS = ['writes', 'spawns', 'look', 'terminal', 'immobile'];   // immobile: objects only, the body no longer moves
 export const STRUCTURE_PROPS = ['moistureContent', 'ignitionHeat', 'burnTime', 'ashTime', 'charRate', 'stiffness'];   // ashTime: seconds a charred part stays charred before it turns to ash (very large = it stays charred)
 export const STRUCTURE_LIMIT = 200;
+// A fire's own quantities, usable in its state conditions as self:<name>: heat release / peak, fraction of fuel burned, 1 once past the burn-curve peak, 1 inside the Heskestad range, fuel left.
+export const FIRE_SELF = ['heatRatio', 'burnedFraction', 'pastPeak', 'inFlameRange', 'fuel'];
 export const METRICS = {
   structure: ['partsInState', 'partsBurning', 'partsIgnited', 'ignitedBefore', 'baseBeforeTop', 'baseIgnited', 'swayRatio'],
   particles: ['meanHeight', 'meanX', 'count'], volume: ['total', 'lowFraction', 'nearFraction'], object: ['airborne', 'meanHeight', 'meanX', 'burnt', 'inState'],
-  fire: ['fuel', 'flameHeight', 'embers', 'leanX', 'flameLengthM', 'flameRenderPx', 'flameTipPx', 'flameTipRatio', 'heatReleaseKW', 'massLossRateNow', 'heskestadValid'],
+  fire: ['fuel', 'flameHeight', 'embers', 'leanX', 'flameLengthM', 'flameRenderPx', 'flameTipPx', 'flameTipRatio', 'heatReleaseKW', 'massLossRateNow', 'heskestadValid', 'everInState', 'allStagesInOrder'],
   creature: ['everChose', 'chosenNow', 'finalDistanceTo', 'inState', 'everInState'], force: ['windAt', 'wakeRatio']
 };
 export const FORBIDDEN_IN_CODE = ['window', 'document', 'fetch', 'eval', 'Function', 'Math.random', 'Date', 'import', 'globalThis', 'XMLHttpRequest', 'localStorage', 'sessionStorage', 'indexedDB', 'WebSocket', 'require', 'process', 'setTimeout', 'setInterval'];
@@ -152,14 +154,14 @@ function validateStateMachine(s, E, Wn, mats) {
   if (!stateNames.length) E(isStruct ? 'A structure needs "states".' : '"states" is empty.');
   stateNames.forEach(n => { const d = states[n] || {};
     for (const k of Object.keys(d)) if (!STRUCTURE_STATE_KEYS.includes(k)) E(`State "${n}": unknown field "${k}". Use: ${STRUCTURE_STATE_KEYS.join(', ')}.`);
-    if (s.type === 'creature' && (d.writes || d.spawns)) E(`State "${n}": creature states cannot write or spawn yet. Only "look" and "terminal".`);
+    if ((s.type === 'creature' || s.type === 'fire') && (d.writes || d.spawns)) E(`State "${n}": ${s.type} states cannot write or spawn yet. Only "look" and "terminal".`);
     if (d.immobile !== undefined && s.type !== 'object') E(`State "${n}": "immobile" is only for objects.`);
     if (s.type === 'object' && d.spawns) E(`State "${n}": object states cannot spawn yet.`);
     for (const k of Object.keys(d.writes || {})) { if (!ident(k)) E(`State "${n}": writes "${k}" is not a valid channel name.`); else if (!(s.writes || []).includes(k)) E(`State "${n}" writes "${k}" but it is not in the script's "writes" list.`); if (!isNum(d.writes[k]) || d.writes[k] < 0 || d.writes[k] > 1) E(`State "${n}": writes "${k}" must be a number from 0 to 1.`); }
     if (d.spawns && d.spawns.embers) { const e = d.spawns.embers; if (!isNum(e.rate) || e.rate < 0 || e.rate > 20) E(`State "${n}": embers rate must be from 0 to 20 per second.`); if (!LABELS.includes(e.label)) E(`State "${n}": embers need an evidence "label".`); } });
   if (!(s.initialState in states)) E('"initialState" must name a defined state.');
   const sensesList = s.senses || [], condErrs = [];
-  const senseAllowed = n => sensesList.includes(n) || (!isStruct && (n in DERIVED || n === 'threat' || n === 'disturbance'));
+  const senseAllowed = n => sensesList.includes(n) || (!isStruct && (n in DERIVED || n === 'threat' || n === 'disturbance')) || (s.type === 'fire' && /^self:/.test(n) && FIRE_SELF.includes(n.slice(5)));
   const checkCond = (c, where) => {
     if (!c || typeof c !== 'object') { condErrs.push(`${where}: a condition must be an object.`); return; }
     if (c.any || c.all) { const arr = c.any || c.all; if (!Array.isArray(arr) || !arr.length) condErrs.push(`${where}: "any"/"all" needs a list.`); else arr.forEach(x => checkCond(x, where)); return; }
@@ -259,8 +261,8 @@ export function validateScript(s, { channels = [] } = {}) {
 
   // states on other types: creatures may carry them (per individual); the other types not yet
   if (s.type !== 'structure' && (s.states || s.transitions || s.initialState)) {
-    if (s.type !== 'creature' && s.type !== 'object') E('States are supported on structures, creatures and objects so far.');
-    else { if (s.version !== '1.1') E(`A${s.type === 'object' ? 'n object' : ' creature'} with states needs "version": "1.1".`); validateStateMachine(s, E, Wn, null); }
+    if (!['creature', 'object', 'fire'].includes(s.type)) E('States are supported on structures, creatures, objects and fires so far.');
+    else { if (s.version !== '1.1') E(`A${s.type === 'object' ? 'n object' : ' ' + s.type} with states needs "version": "1.1".`); validateStateMachine(s, E, Wn, null); }
   }
   // tendencies with evidence
   const td = s.tendencies || {};

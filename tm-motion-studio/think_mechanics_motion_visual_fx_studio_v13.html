@@ -2095,15 +2095,16 @@
     },
     structure: { tendencies: {}, meaning: "an entity made of parts with materials and states (fire spreads between parts)" }
   };
-  var STRUCTURE_STATE_KEYS = ["writes", "spawns", "look", "terminal"];
+  var STRUCTURE_STATE_KEYS = ["writes", "spawns", "look", "terminal", "immobile"];
   var STRUCTURE_PROPS = ["moistureContent", "ignitionHeat", "burnTime", "ashTime", "charRate", "stiffness"];
   var STRUCTURE_LIMIT = 200;
+  var FIRE_SELF = ["heatRatio", "burnedFraction", "pastPeak", "inFlameRange", "fuel"];
   var METRICS = {
     structure: ["partsInState", "partsBurning", "partsIgnited", "ignitedBefore", "baseBeforeTop", "baseIgnited", "swayRatio"],
     particles: ["meanHeight", "meanX", "count"],
     volume: ["total", "lowFraction", "nearFraction"],
-    object: ["airborne", "meanHeight", "meanX", "burnt"],
-    fire: ["fuel", "flameHeight", "embers", "leanX", "flameLengthM", "flameRenderPx", "flameTipPx", "flameTipRatio", "heatReleaseKW", "massLossRateNow", "heskestadValid"],
+    object: ["airborne", "meanHeight", "meanX", "burnt", "inState"],
+    fire: ["fuel", "flameHeight", "embers", "leanX", "flameLengthM", "flameRenderPx", "flameTipPx", "flameTipRatio", "heatReleaseKW", "massLossRateNow", "heskestadValid", "everInState", "allStagesInOrder"],
     creature: ["everChose", "chosenNow", "finalDistanceTo", "inState", "everInState"],
     force: ["windAt", "wakeRatio"]
   };
@@ -2115,7 +2116,9 @@
     stateNames.forEach((n) => {
       const d = states[n] || {};
       for (const k of Object.keys(d)) if (!STRUCTURE_STATE_KEYS.includes(k)) E(`State "${n}": unknown field "${k}". Use: ${STRUCTURE_STATE_KEYS.join(", ")}.`);
-      if (!isStruct && (d.writes || d.spawns)) E(`State "${n}": creature states cannot write or spawn yet. Only "look" and "terminal".`);
+      if ((s.type === "creature" || s.type === "fire") && (d.writes || d.spawns)) E(`State "${n}": ${s.type} states cannot write or spawn yet. Only "look" and "terminal".`);
+      if (d.immobile !== void 0 && s.type !== "object") E(`State "${n}": "immobile" is only for objects.`);
+      if (s.type === "object" && d.spawns) E(`State "${n}": object states cannot spawn yet.`);
       for (const k of Object.keys(d.writes || {})) {
         if (!ident(k)) E(`State "${n}": writes "${k}" is not a valid channel name.`);
         else if (!(s.writes || []).includes(k)) E(`State "${n}" writes "${k}" but it is not in the script's "writes" list.`);
@@ -2129,7 +2132,7 @@
     });
     if (!(s.initialState in states)) E('"initialState" must name a defined state.');
     const sensesList = s.senses || [], condErrs = [];
-    const senseAllowed = (n) => sensesList.includes(n) || !isStruct && (n in DERIVED || n === "threat" || n === "disturbance");
+    const senseAllowed = (n) => sensesList.includes(n) || !isStruct && (n in DERIVED || n === "threat" || n === "disturbance") || s.type === "fire" && /^self:/.test(n) && FIRE_SELF.includes(n.slice(5));
     const checkCond = (c, where) => {
       if (!c || typeof c !== "object") {
         condErrs.push(`${where}: a condition must be an object.`);
@@ -2141,9 +2144,11 @@
         else arr.forEach((x) => checkCond(x, where));
         return;
       }
+      const objProp = (k) => s.type === "object" && k in TYPES.object.tendencies;
       if (c.elapsedInState) {
         const e = c.elapsedInState;
-        if (!(isNum(e.atLeast) ^ typeof e.atLeastMaterial === "string")) condErrs.push(`${where}: elapsedInState needs exactly one of "atLeast" (seconds) or "atLeastMaterial".`);
+        if ([isNum(e.atLeast), typeof e.atLeastMaterial === "string", typeof e.atLeastProperty === "string"].filter(Boolean).length !== 1) condErrs.push(`${where}: elapsedInState needs exactly one of "atLeast" (seconds), "atLeastMaterial" or "atLeastProperty".`);
+        if (typeof e.atLeastProperty === "string" && !objProp(e.atLeastProperty)) condErrs.push(`${where}: "atLeastProperty" must name one of the object's tendencies (objects only).`);
         if (typeof e.atLeastMaterial === "string") {
           if (!mats) condErrs.push(`${where}: "atLeastMaterial" needs materials, which only structures have.`);
           else if (!STRUCTURE_PROPS.includes(e.atLeastMaterial)) condErrs.push(`${where}: "${e.atLeastMaterial}" is not a material property.`);
@@ -2155,8 +2160,9 @@
         condErrs.push(`${where}: "${c.sense}" is not in the script's senses list.`);
         return;
       }
-      const lim = [isNum(c.above), isNum(c.below), typeof c.aboveMaterial === "string", typeof c.belowMaterial === "string"].filter(Boolean).length;
-      if (lim !== 1) condErrs.push(`${where}: give exactly one of above, below, aboveMaterial or belowMaterial.`);
+      const lim = [isNum(c.above), isNum(c.below), typeof c.aboveMaterial === "string", typeof c.belowMaterial === "string", typeof c.aboveProperty === "string", typeof c.belowProperty === "string"].filter(Boolean).length;
+      if (lim !== 1) condErrs.push(`${where}: give exactly one of above, below, aboveMaterial, belowMaterial, aboveProperty or belowProperty.`);
+      for (const k of ["aboveProperty", "belowProperty"]) if (typeof c[k] === "string" && !objProp(c[k])) condErrs.push(`${where}: "${k}" must name one of the object's tendencies (objects only).`);
       for (const k of ["aboveMaterial", "belowMaterial"]) if (typeof c[k] === "string") {
         if (!mats) {
           condErrs.push(`${where}: "${k}" needs materials, which only structures have.`);
@@ -2292,9 +2298,9 @@
       if (s.behaviours) E('A structure has no "behaviours". Use "states" and "transitions".');
     }
     if (s.type !== "structure" && (s.states || s.transitions || s.initialState)) {
-      if (s.type !== "creature") E("States are supported on structures and creatures so far.");
+      if (!["creature", "object", "fire"].includes(s.type)) E("States are supported on structures, creatures, objects and fires so far.");
       else {
-        if (s.version !== "1.1") E('A creature with states needs "version": "1.1".');
+        if (s.version !== "1.1") E(`A${s.type === "object" ? "n object" : " " + s.type} with states needs "version": "1.1".`);
         validateStateMachine(s, E, Wn, null);
       }
     }
@@ -3079,6 +3085,12 @@
       return { amount: +tot.toFixed(1), channel: this.chName };
     }
   };
+  var OBJECT_CONST = {
+    heatReach: 2.5,
+    // ASSUMED: a burning body's heat reaches this many body sizes
+    smokePaint: 0.03
+    // ARTISTIC: converts a state's smoke output to a paint value
+  };
   var ObjectEngine = class {
     constructor(script, world, rng) {
       this.script = script;
@@ -3087,13 +3099,39 @@
       this.base = tendencyBase(script);
       const s = script.setup, [a, b] = s.area || [60, 940];
       this.bodies = Array.from({ length: s.count }, (_, n) => ({ id: n, x: a + rng() * (b - a), y: GROUND - 2, vx: 0, vy: 0, ang: rng() * 6.28, spin: 0, ground: true, ph: rng() * 6.28 }));
+      if (script.states) for (const o of this.bodies) o.fsm = { state: script.initialState, tIn: 0, holds: [] };
     }
     step(dt) {
-      const T2 = this.base, w = this.world, R = this.rng;
+      const T2 = this.base, w = this.world, R = this.rng, S = this.script.states;
+      if (S) {
+        const burning = this.bodies.filter((o) => S[o.fsm.state].writes && S[o.fsm.state].writes.heat);
+        const next = this.bodies.map((o) => {
+          const sense = (n) => {
+            if (n !== "heat") return senseAt(w, o.x, o.y, n);
+            let h = senseAt(w, o.x, o.y, "heat");
+            for (const q of burning) {
+              if (q === o) continue;
+              const Rr = Math.max(CELL, T2.size * OBJECT_CONST.heatReach), d2 = (o.x - q.x) ** 2 + (o.y - q.y) ** 2;
+              h = Math.max(h, S[q.fsm.state].writes.heat * Math.exp(-d2 / (Rr * Rr)));
+            }
+            return clamp(h);
+          };
+          return stateNext(o.fsm, this.script.transitions || [], dt, { sense, prop: (k) => applyReactions(this.script, T2, k, sense) });
+        });
+        this.bodies.forEach((o, i) => {
+          if (stateApply(o.fsm, next[i]) && S[o.fsm.state].terminal) o.burnt = true;
+        });
+        for (const o of this.bodies) {
+          const wr = S[o.fsm.state].writes;
+          if (!wr) continue;
+          if (wr.heat) paint(w, "heat", o.x, o.y, wr.heat, Math.max(CELL, T2.size * OBJECT_CONST.heatReach));
+          if (wr.smoke) paint(w, "smoke", o.x, o.y, OBJECT_CONST.smokePaint * wr.smoke, T2.size, true);
+        }
+      }
       for (const o of this.bodies) {
-        if (o.burnt) continue;
+        if (S ? S[o.fsm.state].immobile : o.burnt) continue;
         const sense = (n) => senseAt(w, o.x, o.y, n), eff = (k) => applyReactions(this.script, T2, k, sense);
-        {
+        if (!S) {
           const hot = senseAt(w, o.x, o.y, "heat");
           o.burn = hot > eff("ignitionHeat") ? (o.burn || 0) + dt : Math.max(0, (o.burn || 0) - dt * 0.5);
           if (o.burn >= eff("burnTime")) {
@@ -3151,8 +3189,9 @@
         mix(o.y);
       }
     }
-    metric(name) {
+    metric(name, arg) {
       const b = this.bodies;
+      if (name === "inState") return b.filter((o) => o.fsm && o.fsm.state === arg).length;
       if (name === "airborne") return this.peakAir || 0;
       if (name === "burnt") return b.filter((o) => o.burnt).length;
       if (name === "meanHeight") return b.reduce((a, o) => a + GROUND - o.y, 0) / b.length;
@@ -3167,13 +3206,15 @@
     if (c.all) return c.all.every((x2) => stateCond(x2, ctx, carrier));
     if (c.elapsedInState) {
       const e = c.elapsedInState;
-      return carrier.tIn >= (Object.prototype.hasOwnProperty.call(e, "atLeast") ? e.atLeast : ctx.prop(e.atLeastMaterial));
+      return carrier.tIn >= (Object.prototype.hasOwnProperty.call(e, "atLeast") ? e.atLeast : ctx.prop(e.atLeastMaterial ?? e.atLeastProperty));
     }
     const x = ctx.sense(c.sense), has = (k) => Object.prototype.hasOwnProperty.call(c, k);
     if (has("above")) return x > c.above;
     if (has("below")) return x < c.below;
     if (has("aboveMaterial")) return x > ctx.prop(c.aboveMaterial);
-    return x < ctx.prop(c.belowMaterial);
+    if (has("belowMaterial")) return x < ctx.prop(c.belowMaterial);
+    if (has("aboveProperty")) return x > ctx.prop(c.aboveProperty);
+    return x < ctx.prop(c.belowProperty);
   }
   function stateNext(carrier, transitions, dt, ctx) {
     carrier.tIn += dt;
@@ -3483,6 +3524,11 @@
       this.Qkw = 0;
       this.Qpeak = 0;
       this.heskestadValid = false;
+      if (script.states) {
+        this.fsm = { state: script.initialState, tIn: 0, holds: [] };
+        this.visited = [script.initialState];
+      }
+      this.peakFraction = this.burnCurve ? this.burnCurve.reduce((m, p) => p[1] > m[1] ? p : m)[0] : 0;
       this.heatNow = 0;
       this.damp = 0;
       this.p = [];
@@ -3508,8 +3554,9 @@
           this.Qpeak = peak * (this.heatOfCombustion || 0);
         } else this.fuel = this.fuelMass ? Math.max(0, this.fuel - T2.massLossRate * mix * windUse * dt / this.fuelMass) : Math.max(0, this.fuel - T2.burnRate * mix * windUse * dt);
       }
-      this.stage = this.fuel <= FIRE_CONST.outFuel ? "out" : this.fuel < FIRE_CONST.smoulderFuel ? "smoulder" : "flame";
-      const live = this.stage === "flame" ? 1 : this.stage === "smoulder" ? FIRE_CONST.smoulderLive : 0;
+      if (!this.fsm) this.stage = this.fuel <= FIRE_CONST.outFuel ? "out" : this.fuel < FIRE_CONST.smoulderFuel ? "smoulder" : "flame";
+      else this.stage = this.fsm.state;
+      const live = this.fsm ? this.fsm.state === "out" ? 0 : 1 : this.stage === "flame" ? 1 : this.stage === "smoulder" ? FIRE_CONST.smoulderLive : 0;
       if (this.fuelMass && this.diameter && this.heatOfCombustion) {
         const Qkw = this.burnCurve ? this.fuel > 0 ? this.massLossNow * this.heatOfCombustion : 0 : live * mix * (1 - this.damp) * T2.massLossRate * this.heatOfCombustion;
         this.Qkw = Qkw;
@@ -3520,6 +3567,14 @@
       }
       const heat = this.burnCurve && this.Qpeak > 0 ? clamp(this.Qkw / this.Qpeak, 0, 1) : clamp(live * (this.fuelMass ? 1 : this.fuel) * eff("heatIntensity") * (1 - this.damp) * mix, 0, 1);
       this.heatNow = heat;
+      if (this.fsm) {
+        const self = { heatRatio: this.Qpeak > 0 ? this.Qkw / this.Qpeak : 0, burnedFraction: 1 - this.fuel, pastPeak: 1 - this.fuel >= this.peakFraction ? 1 : 0, inFlameRange: this.heskestadValid ? 1 : 0, fuel: this.fuel };
+        const to = stateNext(this.fsm, this.script.transitions || [], dt, { sense: (n) => n.startsWith("self:") ? self[n.slice(5)] : senseAt(w, src.x, src.y, n), prop: () => 0 });
+        if (stateApply(this.fsm, to)) {
+          this.visited.push(to);
+          w.addLog(this.script.name, "stage: " + to);
+        }
+      }
       this.clock += dt;
       const fs = 1 + eff("flickerDepth") * Math.sin(2 * Math.PI * eff("flickerHz") * this.clock);
       if (heat > 0.01) paint(w, "heat", src.x, src.y - 4, heat, eff("heatRadius") * fs);
@@ -3586,9 +3641,15 @@
         mix(this.p[i].y);
       }
     }
-    metric(name) {
+    metric(name, arg) {
       const fl = this.p.filter((q) => q.kind === "flame" && q.age > 0.05);
       if (name === "fuel") return this.fuel;
+      if (name === "everInState") return this.visited && this.visited.includes(arg) ? 1 : 0;
+      if (name === "allStagesInOrder") {
+        if (!this.visited) return 0;
+        const trs = this.script.transitions || [], n = Object.keys(this.script.states).length, v = this.visited;
+        return v.length === n && new Set(v).size === n && v.every((s, i) => i === 0 || trs.some((t) => t.from === v[i - 1] && t.to === s)) ? 1 : 0;
+      }
       if (name === "flameLengthM") return this.flameLengthM;
       if (name === "flameRenderPx") return this.flameRenderPx;
       if (name === "flameTipPx") return this.tipEma ?? 0;
@@ -4545,14 +4606,14 @@
     },
     {
       "schema": "aetherforge.script",
-      "version": "1.0",
+      "version": "1.1",
       "id": "element.campfire",
       "name": "Campfire (contained fire pit, 0.5 m, 5 kg)",
       "revision": 1,
       "status": "draft",
       "type": "fire",
       "defaultOn": false,
-      "description": "A contained fire pit with a 0.5 m circular fuel bed (project decision, 10 Dec 2026) and 5 kg of dry pine. First entity to be validated physically. Burn SHAPE: measured NIST FEWC109 wood crib (heat release against fraction burned; docs/data/fewc109_burn_curve.json). A crib, not a campfire. Average mass loss 0.003 kg/s and fuel mass 5 kg are ASSUMED; the peak rate follows from the curve. Heat of combustion 15.6 MJ/kg is the FEWC109 crib value. Flame length: Heskestad, only inside its stated range (0.12 < Q* < 1.2e4). Visible flame tip steered to follow it (tip = 95th-percentile flame height over 1 s; ASSUMED mapping). Render scale 50 simulation units per metre is ASSUMED. Flames, embers and smoke otherwise use the test fire settings until each is validated.",
+      "description": "A contained fire pit with a 0.5 m circular fuel bed (project decision, 10 Dec 2026) and 5 kg of dry pine. First entity to be validated physically. Burn SHAPE: measured NIST FEWC109 wood crib (heat release against fraction burned; docs/data/fewc109_burn_curve.json). A crib, not a campfire. Average mass loss 0.003 kg/s and fuel mass 5 kg are ASSUMED; the peak rate follows from the curve. Heat of combustion 15.6 MJ/kg is the FEWC109 crib value. Flame length: Heskestad, only inside its stated range (0.12 < Q* < 1.2e4). Visible flame tip steered to follow it (tip = 95th-percentile flame height over 1 s; ASSUMED mapping). Render scale 50 simulation units per metre is ASSUMED. Flames, embers and smoke otherwise use the test fire settings until each is validated. Life cycle (standard 1.1): growth, developed, decline, smouldering, out, driven by the fire's own heat release and fuel (thresholds ASSUMED).",
       "author": "AetherForge",
       "created": "2026-12-09",
       "setup": {
@@ -4893,6 +4954,90 @@
             "op": "<",
             "value": 0.05
           }
+        },
+        {
+          "name": "passes every stage in order (growth, developed, decline, smouldering, out) by 30 min",
+          "seconds": 1800,
+          "setup": {
+            "wind": 0,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2
+          },
+          "measure": "allStagesInOrder",
+          "expect": {
+            "op": "==",
+            "value": 1
+          }
+        },
+        {
+          "name": "is fully developed at 10 min",
+          "seconds": 600,
+          "setup": {
+            "wind": 0,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2
+          },
+          "measure": "everInState:developed",
+          "expect": {
+            "op": "==",
+            "value": 1
+          }
+        }
+      ],
+      "states": {
+        "growth": {},
+        "developed": {},
+        "decline": {},
+        "smouldering": {},
+        "out": {
+          "terminal": true
+        }
+      },
+      "initialState": "growth",
+      "transitions": [
+        {
+          "from": "growth",
+          "to": "developed",
+          "when": {
+            "sense": "self:pastPeak",
+            "above": 0.5
+          },
+          "label": "assumed",
+          "note": "the burn has passed the peak of the measured curve"
+        },
+        {
+          "from": "developed",
+          "to": "decline",
+          "when": {
+            "sense": "self:heatRatio",
+            "below": 0.8,
+            "for": 5
+          },
+          "label": "assumed",
+          "note": "heat release stays below 80% of peak"
+        },
+        {
+          "from": "decline",
+          "to": "smouldering",
+          "when": {
+            "sense": "self:inFlameRange",
+            "below": 0.5,
+            "for": 5
+          },
+          "label": "assumed",
+          "note": "heat release below the Heskestad range (Q* < 0.12): no flame length"
+        },
+        {
+          "from": "smouldering",
+          "to": "out",
+          "when": {
+            "sense": "self:fuel",
+            "below": 0.02
+          },
+          "label": "assumed",
+          "note": "extinction rule; replace with a measured criterion"
         }
       ]
     },
@@ -5529,13 +5674,13 @@
     },
     {
       "schema": "aetherforge.script",
-      "version": "1.0",
+      "version": "1.1",
       "id": "object.leaves",
       "name": "Fallen leaves",
       "revision": 1,
       "status": "draft",
       "type": "object",
-      "description": "Light leaves lying on the ground. Gusts lift and tumble them, they flutter down and slide to rest, and wet leaves stick to the ground.",
+      "description": "Light leaves lying on the ground. Gusts lift and tumble them, they flutter down and slide to rest, and wet leaves stick to the ground. States (standard 1.1): dry, wet, smouldering, flaming, ash. Wet leaves do not catch; flaming leaves give off heat, so fire spreads leaf to leaf; ash stays where it fell. All rules ASSUMED.",
       "author": "AetherForge",
       "created": "2026-12-09",
       "setup": {
@@ -5550,9 +5695,13 @@
         "humidity",
         "ground",
         "disturbance",
-        "heat"
+        "heat",
+        "wetness"
       ],
-      "writes": [],
+      "writes": [
+        "heat",
+        "smoke"
+      ],
       "tendencies": {
         "size": {
           "value": 9,
@@ -5702,7 +5851,118 @@
       "look": {
         "draw": "leaf",
         "colour": "#c98a3a"
-      }
+      },
+      "states": {
+        "dry": {},
+        "wet": {
+          "look": {
+            "colour": "#5a4a2a",
+            "note": "artistic"
+          }
+        },
+        "smouldering": {
+          "writes": {
+            "heat": 0.3,
+            "smoke": 0.5
+          },
+          "look": {
+            "glow": "#c8501e",
+            "note": "artistic"
+          }
+        },
+        "flaming": {
+          "writes": {
+            "heat": 0.8,
+            "smoke": 0.3
+          },
+          "look": {
+            "flame": true
+          }
+        },
+        "ash": {
+          "terminal": true,
+          "immobile": true,
+          "look": {
+            "colour": "#6a6a6a",
+            "note": "artistic"
+          }
+        }
+      },
+      "initialState": "dry",
+      "transitions": [
+        {
+          "from": "dry",
+          "to": "wet",
+          "when": {
+            "sense": "wetness",
+            "above": 0.5,
+            "for": 2
+          },
+          "label": "assumed",
+          "note": "soaked by rain or spray"
+        },
+        {
+          "from": "wet",
+          "to": "dry",
+          "when": {
+            "sense": "wetness",
+            "below": 0.1,
+            "for": 60
+          },
+          "label": "assumed",
+          "note": "dries after a minute without wetness"
+        },
+        {
+          "from": "dry",
+          "to": "smouldering",
+          "when": {
+            "sense": "heat",
+            "aboveProperty": "ignitionHeat",
+            "for": 0.4
+          },
+          "label": "assumed"
+        },
+        {
+          "from": "smouldering",
+          "to": "dry",
+          "when": {
+            "sense": "heat",
+            "below": 0.05,
+            "for": 3
+          },
+          "label": "assumed",
+          "note": "goes out if the heat goes away early"
+        },
+        {
+          "from": "smouldering",
+          "to": "flaming",
+          "when": {
+            "all": [
+              {
+                "elapsedInState": {
+                  "atLeast": 0.8
+                }
+              },
+              {
+                "sense": "heat",
+                "aboveProperty": "ignitionHeat"
+              }
+            ]
+          },
+          "label": "assumed"
+        },
+        {
+          "from": "flaming",
+          "to": "ash",
+          "when": {
+            "elapsedInState": {
+              "atLeastProperty": "burnTime"
+            }
+          },
+          "label": "assumed",
+          "note": "flames for burnTime, then ash that no longer moves"
+        }
+      ]
     },
     {
       "schema": "aetherforge.script",
