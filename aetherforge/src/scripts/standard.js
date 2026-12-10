@@ -128,7 +128,7 @@ export const TYPES = {
 // object 'airborne' = the most bodies in the air at the same time during the run
 export const METRICS = {
   particles: ['meanHeight', 'meanX', 'count'], volume: ['total', 'lowFraction', 'nearFraction'], object: ['airborne', 'meanHeight', 'meanX', 'burnt'],
-  fire: ['fuel', 'flameHeight', 'embers', 'leanX', 'flameLengthM', 'flameRenderPx', 'flameTipPx', 'flameTipRatio'],
+  fire: ['fuel', 'flameHeight', 'embers', 'leanX', 'flameLengthM', 'flameRenderPx', 'flameTipPx', 'flameTipRatio', 'heatReleaseKW', 'massLossRateNow', 'heskestadValid'],
   creature: ['everChose', 'chosenNow', 'finalDistanceTo'], force: ['windAt', 'wakeRatio']
 };
 export const FORBIDDEN_IN_CODE = ['window', 'document', 'fetch', 'eval', 'Function', 'Math.random', 'Date', 'import', 'globalThis', 'XMLHttpRequest', 'localStorage', 'sessionStorage', 'indexedDB', 'WebSocket', 'require', 'process', 'setTimeout', 'setInterval'];
@@ -227,7 +227,7 @@ export function validateScript(s, { channels = [] } = {}) {
   (s.tests || []).forEach((t, i) => {
     const n = `Test ${i + 1}${t && t.name ? ' "' + t.name + '"' : ''}`;
     if (!t.name) E(`${n}: needs a "name".`);
-    if (!isNum(t.seconds) || t.seconds <= 0 || t.seconds > 120) E(`${n}: "seconds" must be between 0 and 120.`);
+    if (!isNum(t.seconds) || t.seconds <= 0 || t.seconds > 3600) E(`${n}: "seconds" must be between 0 and 3600 (one hour; physical fires need minutes).`);
     const [metric] = String(t.measure || '').split(':');
     if (!METRICS[s.type].includes(metric)) E(`${n}: "measure" must be one of: ${METRICS[s.type].join(', ')} (some take ":argument").`);
     const ex = t.expect || {}; if (!['>', '<', '>=', '<='].includes(ex.op)) E(`${n}: "expect.op" must be >, <, >= or <=.`);
