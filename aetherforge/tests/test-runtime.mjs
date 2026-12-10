@@ -54,7 +54,8 @@ try { new World().add({ ...scripts[0], type: 'ghost' }); ok(false, 'invalid scri
   for (let k = 0; k < 60 * 8; k++) w.step(); let minD = 1e9; for (let a = 0; a < I.length; a++) for (let b = a + 1; b < I.length; b++) minD = Math.min(minD, Math.hypot(I[a].x - I[b].x, I[a].y - I[b].y));
   ok(minD > 14, 'moths keep their personal space instead of merging', `closest pair ${minD.toFixed(0)} px (space 22 px)`); }
 // 10 moths leave smoke that drifts over their roost (compared with moths that lack the behaviour)
-{ const exposure = withAvoid => { const w = new World({ seed: 7 }); Object.assign(w.ctl, { wind: .25, dir: -1, gust: 0, spread: 8, sun: .05 }); w.add(scripts.find(s => s.id === 'force.gusty-wind')); w.add(scripts.find(s => s.id === 'element.smoke'));
+// sun 0.3, not 0.05 (changed 10 Dec 2026, same approved change as the moth's own smoke test): at dusk, moths with states are drawn to the lantern, far from the roost smoke
+{ const exposure = withAvoid => { const w = new World({ seed: 7 }); Object.assign(w.ctl, { wind: .25, dir: -1, gust: 0, spread: 8, sun: .3 }); w.add(scripts.find(s => s.id === 'force.gusty-wind')); w.add(scripts.find(s => s.id === 'element.smoke'));
     const m = JSON.parse(JSON.stringify(scripts.find(s => s.id === 'creature.moth'))); if (!withAvoid) m.behaviours = m.behaviours.filter(b => b.id !== 'avoidSmoke'); w.add(m);
     let sum = 0, n = 0; for (let k = 0; k < 60 * 20; k++) { w.step(); if (k > 60 * 8 && k % 30 === 0) for (const i of w.get('creature.moth').individuals) { sum += w.density('smoke', i.x, i.y, 1); n++; } } return sum / n; };
   const a = exposure(true), b = exposure(false); ok(a < b * .7, 'moths with "leave the smoke" spend far less time in smoke', `exposure ${a.toFixed(3)} vs ${b.toFixed(3)} without the behaviour`); }

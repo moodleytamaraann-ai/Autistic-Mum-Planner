@@ -272,7 +272,13 @@ if (root) {
     for (const inst of world.instances) { if (!inst.enabled) continue; const look = inst.script.look || {}, col = hexRGB(look.colour);
       if (inst.script.type === 'volume') drawVolume(inst, col);
       else if (inst.script.type === 'particles') for (const p of inst.p) { const a = clamp(1 - p.age / inst.base.life) * .22, r = p.size + p.age * inst.base.growth; const sg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r); sg.addColorStop(0, `rgba(${lerp(col[0] * .8, 150, p.th) | 0},${lerp(col[1] * .8, 125, p.th) | 0},${lerp(col[2] * .8, 100, p.th) | 0},${a * 1.6})`); sg.addColorStop(1, `rgba(${col[0]},${col[1]},${col[2]},0)`); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.3); ctx.fill(); }
-      else if (inst.script.type === 'object') for (const o of inst.bodies) if (!o.burnt) drawBody(o, inst.base.size, o.burn > 0 ? [224, 118, 58] : col, look.draw);
+      else if (inst.script.type === 'object') for (const o of inst.bodies) {
+        if (!o.fsm) { if (!o.burnt) drawBody(o, inst.base.size, o.burn > 0 ? [224, 118, 58] : col, look.draw); continue; }
+        const st = o.fsm.state;   // bodies with states: drawn by state (artistic looks; the simulation is unaffected)
+        if (st === 'ash') { ctx.fillStyle = 'rgba(120,120,120,.55)'; ctx.beginPath(); ctx.ellipse(o.x, o.y, inst.base.size * .45, inst.base.size * .2, 0, 0, 6.3); ctx.fill(); continue; }
+        drawBody(o, inst.base.size, st === 'wet' ? [90, 74, 42] : st === 'smouldering' ? [150, 60, 30] : st === 'flaming' ? [255, 150, 60] : col, look.draw);
+        if (st === 'flaming' || st === 'smouldering') { const fl = st === 'flaming', r = inst.base.size * (fl ? 2.2 : 1.4), g = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, r); g.addColorStop(0, fl ? 'rgba(255,200,90,.85)' : 'rgba(210,80,30,.55)'); g.addColorStop(1, 'rgba(255,120,30,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(o.x, o.y - (fl ? r * .3 : 0), r, 0, 6.3); ctx.fill(); }
+      }
       else if (inst.script.type === 'fire') drawFire(inst);
       else if (inst.script.type === 'structure') drawStructure(inst);
       else if (inst.script.type === 'creature') for (const ind of inst.individuals) look.draw === 'gecko' ? drawGecko(ind, col, inst.scale || 1) : look.draw === 'moth' ? drawMoth(ind, col, inst.scale || 1) : drawDot(ind, col, inst.scale || 1);

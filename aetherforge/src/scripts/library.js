@@ -398,13 +398,13 @@ export const LIBRARY = [
  },
  {
   "schema": "aetherforge.script",
-  "version": "1.0",
+  "version": "1.1",
   "id": "creature.moth",
   "name": "Moths",
   "revision": 1,
   "status": "draft",
   "type": "creature",
-  "description": "Small flyers carried by the wind. They roost when it is bright, drift to the lantern when it is dark, land and hold on in strong wind and flee blasts and smoke.",
+  "description": "Small flyers carried by the wind. They roost when it is bright, drift to the lantern when it is dark, land and hold on in strong wind and flee blasts and smoke. States (standard 1.1): resting, drawn to the light at dusk, fleeing after a blast, singed after strong heat (then hides and avoids the light). Rules and weights ASSUMED.",
   "author": "AetherForge",
   "created": "2026-12-09",
   "setup": {
@@ -436,7 +436,8 @@ export const LIBRARY = [
    "near:lantern",
    "near:shelter",
    "energy",
-   "threat"
+   "threat",
+   "heat"
   ],
   "writes": [],
   "tendencies": {
@@ -494,6 +495,10 @@ export const LIBRARY = [
      {
       "input": "risk",
       "weight": -0.3
+     },
+     {
+      "input": "state:singed",
+      "weight": 0.4
      }
     ],
     "move": {
@@ -544,6 +549,14 @@ export const LIBRARY = [
      {
       "input": "windLoad",
       "weight": -0.25
+     },
+     {
+      "input": "state:drawn",
+      "weight": 0.3
+     },
+     {
+      "input": "state:singed",
+      "weight": -0.4
      }
     ],
     "move": {
@@ -559,6 +572,10 @@ export const LIBRARY = [
      {
       "input": "risk",
       "weight": 1.05
+     },
+     {
+      "input": "state:fleeing",
+      "weight": 0.4
      }
     ],
     "move": {
@@ -676,7 +693,7 @@ export const LIBRARY = [
      "dir": -1,
      "gust": 0,
      "spread": 8,
-     "sun": 0.05
+     "sun": 0.3
     },
     "measure": "everChose:avoidSmoke",
     "expect": {
@@ -685,24 +702,228 @@ export const LIBRARY = [
     },
     "with": [
      "element.smoke"
-    ]
+    ],
+    "note": "Changed from sun 0.05 to 0.3 on 10 Dec 2026 (project owner approved). With states, at dusk (light below 0.25) moths are drawn to the lantern and circle it about 300 units from the roost, so smoke drifting over the roost never reaches them. At 0.3 they are not drawn, which keeps the test about what it was written for: leaving smoke. Passed on seeds 3, 5, 7, 11, 13, 21 (3 to 4 of 4 moths)."
+   },
+   {
+    "name": "at dusk near the lantern they are drawn to the light",
+    "seconds": 8,
+    "setup": {
+     "wind": 0.05,
+     "gust": 0,
+     "spread": 8,
+     "sun": 0.05
+    },
+    "measure": "everInState:drawn",
+    "expect": {
+     "op": ">=",
+     "value": 2
+    }
+   },
+   {
+    "name": "in daylight they are not drawn to the lantern",
+    "seconds": 8,
+    "setup": {
+     "wind": 0.05,
+     "gust": 0,
+     "spread": 8,
+     "sun": 0.7
+    },
+    "measure": "everInState:drawn",
+    "expect": {
+     "op": "==",
+     "value": 0
+    }
+   },
+   {
+    "name": "a blast beside the lantern makes them flee",
+    "seconds": 5,
+    "setup": {
+     "wind": 0.1,
+     "gust": 0,
+     "spread": 8,
+     "sun": 0.2
+    },
+    "events": [
+     {
+      "type": "blast",
+      "at": 3,
+      "where": "lantern"
+     }
+    ],
+    "measure": "everInState:fleeing",
+    "expect": {
+     "op": ">=",
+     "value": 2
+    }
+   },
+   {
+    "name": "they settle again once the blast has passed",
+    "seconds": 20,
+    "setup": {
+     "wind": 0.1,
+     "gust": 0,
+     "spread": 8,
+     "sun": 0.6
+    },
+    "events": [
+     {
+      "type": "blast",
+      "at": 2,
+      "where": "lantern"
+     }
+    ],
+    "measure": "inState:fleeing",
+    "expect": {
+     "op": "==",
+     "value": 0
+    }
    }
   ],
   "look": {
    "draw": "moth",
    "colour": "#e8e2cc"
-  }
+  },
+  "states": {
+   "resting": {},
+   "drawn": {},
+   "singed": {},
+   "fleeing": {}
+  },
+  "initialState": "resting",
+  "transitions": [
+   {
+    "from": "resting",
+    "to": "drawn",
+    "when": {
+     "all": [
+      {
+       "sense": "light",
+       "below": 0.25
+      },
+      {
+       "sense": "near:lantern",
+       "above": 0.2
+      },
+      {
+       "sense": "smoke",
+       "below": 0.1
+      }
+     ],
+     "for": 2
+    },
+    "label": "assumed",
+    "note": "dusk, with the lantern near"
+   },
+   {
+    "from": "drawn",
+    "to": "resting",
+    "when": {
+     "sense": "light",
+     "above": 0.45,
+     "for": 5
+    },
+    "label": "assumed",
+    "note": "daylight returns"
+   },
+   {
+    "from": "drawn",
+    "to": "resting",
+    "when": {
+     "sense": "smoke",
+     "above": 0.25
+    },
+    "label": "assumed",
+    "note": "smoke breaks the attraction to the light"
+   },
+   {
+    "from": "resting",
+    "to": "fleeing",
+    "when": {
+     "sense": "disturbance",
+     "above": 0.35
+    },
+    "label": "assumed"
+   },
+   {
+    "from": "drawn",
+    "to": "fleeing",
+    "when": {
+     "sense": "disturbance",
+     "above": 0.35
+    },
+    "label": "assumed"
+   },
+   {
+    "from": "fleeing",
+    "to": "resting",
+    "when": {
+     "all": [
+      {
+       "elapsedInState": {
+        "atLeast": 6
+       }
+      },
+      {
+       "sense": "disturbance",
+       "below": 0.05
+      }
+     ]
+    },
+    "label": "assumed",
+    "note": "settles after 6 s of quiet"
+   },
+   {
+    "from": "resting",
+    "to": "singed",
+    "when": {
+     "sense": "heat",
+     "above": 0.35,
+     "for": 1
+    },
+    "label": "assumed"
+   },
+   {
+    "from": "drawn",
+    "to": "singed",
+    "when": {
+     "sense": "heat",
+     "above": 0.35,
+     "for": 1
+    },
+    "label": "assumed",
+    "note": "flew too close to a flame"
+   },
+   {
+    "from": "singed",
+    "to": "resting",
+    "when": {
+     "all": [
+      {
+       "elapsedInState": {
+        "atLeast": 20
+       }
+      },
+      {
+       "sense": "heat",
+       "below": 0.05
+      }
+     ]
+    },
+    "label": "assumed"
+   }
+  ]
  },
  {
   "schema": "aetherforge.script",
-  "version": "1.0",
+  "version": "1.1",
   "id": "element.campfire",
   "name": "Campfire (contained fire pit, 0.5 m, 5 kg)",
   "revision": 1,
   "status": "draft",
   "type": "fire",
   "defaultOn": false,
-  "description": "A contained fire pit with a 0.5 m circular fuel bed (project decision, 10 Dec 2026) and 5 kg of dry pine. First entity to be validated physically. Burn SHAPE: measured NIST FEWC109 wood crib (heat release against fraction burned; docs/data/fewc109_burn_curve.json). A crib, not a campfire. Average mass loss 0.003 kg/s and fuel mass 5 kg are ASSUMED; the peak rate follows from the curve. Heat of combustion 15.6 MJ/kg is the FEWC109 crib value. Flame length: Heskestad, only inside its stated range (0.12 < Q* < 1.2e4). Visible flame tip steered to follow it (tip = 95th-percentile flame height over 1 s; ASSUMED mapping). Render scale 50 simulation units per metre is ASSUMED. Flames, embers and smoke otherwise use the test fire settings until each is validated.",
+  "description": "A contained fire pit with a 0.5 m circular fuel bed (project decision, 10 Dec 2026) and 5 kg of dry pine. First entity to be validated physically. Burn SHAPE: measured NIST FEWC109 wood crib (heat release against fraction burned; docs/data/fewc109_burn_curve.json). A crib, not a campfire. Average mass loss 0.003 kg/s and fuel mass 5 kg are ASSUMED; the peak rate follows from the curve. Heat of combustion 15.6 MJ/kg is the FEWC109 crib value. Flame length: Heskestad, only inside its stated range (0.12 < Q* < 1.2e4). Visible flame tip steered to follow it (tip = 95th-percentile flame height over 1 s; ASSUMED mapping). Render scale 50 simulation units per metre is ASSUMED. Flames, embers and smoke otherwise use the test fire settings until each is validated. Life cycle (standard 1.1): growth, developed, decline, smouldering, out, driven by the fire's own heat release and fuel (thresholds ASSUMED).",
   "author": "AetherForge",
   "created": "2026-12-09",
   "setup": {
@@ -1043,6 +1264,90 @@ export const LIBRARY = [
      "op": "<",
      "value": 0.05
     }
+   },
+   {
+    "name": "passes every stage in order (growth, developed, decline, smouldering, out) by 30 min",
+    "seconds": 1800,
+    "setup": {
+     "wind": 0,
+     "gust": 0,
+     "spread": 8,
+     "sun": 0.2
+    },
+    "measure": "allStagesInOrder",
+    "expect": {
+     "op": "==",
+     "value": 1
+    }
+   },
+   {
+    "name": "is fully developed at 10 min",
+    "seconds": 600,
+    "setup": {
+     "wind": 0,
+     "gust": 0,
+     "spread": 8,
+     "sun": 0.2
+    },
+    "measure": "everInState:developed",
+    "expect": {
+     "op": "==",
+     "value": 1
+    }
+   }
+  ],
+  "states": {
+   "growth": {},
+   "developed": {},
+   "decline": {},
+   "smouldering": {},
+   "out": {
+    "terminal": true
+   }
+  },
+  "initialState": "growth",
+  "transitions": [
+   {
+    "from": "growth",
+    "to": "developed",
+    "when": {
+     "sense": "self:pastPeak",
+     "above": 0.5
+    },
+    "label": "assumed",
+    "note": "the burn has passed the peak of the measured curve"
+   },
+   {
+    "from": "developed",
+    "to": "decline",
+    "when": {
+     "sense": "self:heatRatio",
+     "below": 0.8,
+     "for": 5
+    },
+    "label": "assumed",
+    "note": "heat release stays below 80% of peak"
+   },
+   {
+    "from": "decline",
+    "to": "smouldering",
+    "when": {
+     "sense": "self:inFlameRange",
+     "below": 0.5,
+     "for": 5
+    },
+    "label": "assumed",
+    "note": "heat release below the Heskestad range (Q* < 0.12): no flame length"
+   },
+   {
+    "from": "smouldering",
+    "to": "out",
+    "when": {
+     "sense": "self:fuel",
+     "below": 0.02
+    },
+    "label": "assumed",
+    "note": "extinction rule; replace with a measured criterion"
    }
   ]
  },
@@ -1679,13 +1984,13 @@ export const LIBRARY = [
  },
  {
   "schema": "aetherforge.script",
-  "version": "1.0",
+  "version": "1.1",
   "id": "object.leaves",
   "name": "Fallen leaves",
   "revision": 1,
   "status": "draft",
   "type": "object",
-  "description": "Light leaves lying on the ground. Gusts lift and tumble them, they flutter down and slide to rest, and wet leaves stick to the ground.",
+  "description": "Light leaves lying on the ground. Gusts lift and tumble them, they flutter down and slide to rest, and wet leaves stick to the ground. States (standard 1.1): dry, wet, smouldering, flaming, ash. Wet leaves do not catch; flaming leaves give off heat, so fire spreads leaf to leaf; ash stays where it fell. All rules ASSUMED.",
   "author": "AetherForge",
   "created": "2026-12-09",
   "setup": {
@@ -1700,9 +2005,13 @@ export const LIBRARY = [
    "humidity",
    "ground",
    "disturbance",
-   "heat"
+   "heat",
+   "wetness"
   ],
-  "writes": [],
+  "writes": [
+   "heat",
+   "smoke"
+  ],
   "tendencies": {
    "size": {
     "value": 9,
@@ -1852,7 +2161,118 @@ export const LIBRARY = [
   "look": {
    "draw": "leaf",
    "colour": "#c98a3a"
-  }
+  },
+  "states": {
+   "dry": {},
+   "wet": {
+    "look": {
+     "colour": "#5a4a2a",
+     "note": "artistic"
+    }
+   },
+   "smouldering": {
+    "writes": {
+     "heat": 0.3,
+     "smoke": 0.5
+    },
+    "look": {
+     "glow": "#c8501e",
+     "note": "artistic"
+    }
+   },
+   "flaming": {
+    "writes": {
+     "heat": 0.8,
+     "smoke": 0.3
+    },
+    "look": {
+     "flame": true
+    }
+   },
+   "ash": {
+    "terminal": true,
+    "immobile": true,
+    "look": {
+     "colour": "#6a6a6a",
+     "note": "artistic"
+    }
+   }
+  },
+  "initialState": "dry",
+  "transitions": [
+   {
+    "from": "dry",
+    "to": "wet",
+    "when": {
+     "sense": "wetness",
+     "above": 0.5,
+     "for": 2
+    },
+    "label": "assumed",
+    "note": "soaked by rain or spray"
+   },
+   {
+    "from": "wet",
+    "to": "dry",
+    "when": {
+     "sense": "wetness",
+     "below": 0.1,
+     "for": 60
+    },
+    "label": "assumed",
+    "note": "dries after a minute without wetness"
+   },
+   {
+    "from": "dry",
+    "to": "smouldering",
+    "when": {
+     "sense": "heat",
+     "aboveProperty": "ignitionHeat",
+     "for": 0.4
+    },
+    "label": "assumed"
+   },
+   {
+    "from": "smouldering",
+    "to": "dry",
+    "when": {
+     "sense": "heat",
+     "below": 0.05,
+     "for": 3
+    },
+    "label": "assumed",
+    "note": "goes out if the heat goes away early"
+   },
+   {
+    "from": "smouldering",
+    "to": "flaming",
+    "when": {
+     "all": [
+      {
+       "elapsedInState": {
+        "atLeast": 0.8
+       }
+      },
+      {
+       "sense": "heat",
+       "aboveProperty": "ignitionHeat"
+      }
+     ]
+    },
+    "label": "assumed"
+   },
+   {
+    "from": "flaming",
+    "to": "ash",
+    "when": {
+     "elapsedInState": {
+      "atLeastProperty": "burnTime"
+     }
+    },
+    "label": "assumed",
+    "note": "flames for burnTime, then ash that no longer moves"
+   }
+  ]
  },
  {
   "schema": "aetherforge.script",

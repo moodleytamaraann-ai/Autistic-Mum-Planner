@@ -1,12 +1,12 @@
 {
   "schema": "aetherforge.script",
-  "version": "1.0",
+  "version": "1.1",
   "id": "creature.moth",
   "name": "Moths",
   "revision": 1,
   "status": "draft",
   "type": "creature",
-  "description": "Small flyers carried by the wind. They roost when it is bright, drift to the lantern when it is dark, land and hold on in strong wind and flee blasts and smoke.",
+  "description": "Small flyers carried by the wind. They roost when it is bright, drift to the lantern when it is dark, land and hold on in strong wind and flee blasts and smoke. States (standard 1.1): resting, drawn to the light at dusk, fleeing after a blast, singed after strong heat (then hides and avoids the light). Rules and weights ASSUMED.",
   "author": "AetherForge",
   "created": "2026-12-09",
   "setup": {
@@ -38,7 +38,8 @@
     "near:lantern",
     "near:shelter",
     "energy",
-    "threat"
+    "threat",
+    "heat"
   ],
   "writes": [],
   "tendencies": {
@@ -96,6 +97,10 @@
         {
           "input": "risk",
           "weight": -0.3
+        },
+        {
+          "input": "state:singed",
+          "weight": 0.4
         }
       ],
       "move": {
@@ -146,6 +151,14 @@
         {
           "input": "windLoad",
           "weight": -0.25
+        },
+        {
+          "input": "state:drawn",
+          "weight": 0.3
+        },
+        {
+          "input": "state:singed",
+          "weight": -0.4
         }
       ],
       "move": {
@@ -161,6 +174,10 @@
         {
           "input": "risk",
           "weight": 1.05
+        },
+        {
+          "input": "state:fleeing",
+          "weight": 0.4
         }
       ],
       "move": {
@@ -278,7 +295,7 @@
         "dir": -1,
         "gust": 0,
         "spread": 8,
-        "sun": 0.05
+        "sun": 0.3
       },
       "measure": "everChose:avoidSmoke",
       "expect": {
@@ -287,11 +304,215 @@
       },
       "with": [
         "element.smoke"
-      ]
+      ],
+      "note": "Changed from sun 0.05 to 0.3 on 10 Dec 2026 (project owner approved). With states, at dusk (light below 0.25) moths are drawn to the lantern and circle it about 300 units from the roost, so smoke drifting over the roost never reaches them. At 0.3 they are not drawn, which keeps the test about what it was written for: leaving smoke. Passed on seeds 3, 5, 7, 11, 13, 21 (3 to 4 of 4 moths)."
+    },
+    {
+      "name": "at dusk near the lantern they are drawn to the light",
+      "seconds": 8,
+      "setup": {
+        "wind": 0.05,
+        "gust": 0,
+        "spread": 8,
+        "sun": 0.05
+      },
+      "measure": "everInState:drawn",
+      "expect": {
+        "op": ">=",
+        "value": 2
+      }
+    },
+    {
+      "name": "in daylight they are not drawn to the lantern",
+      "seconds": 8,
+      "setup": {
+        "wind": 0.05,
+        "gust": 0,
+        "spread": 8,
+        "sun": 0.7
+      },
+      "measure": "everInState:drawn",
+      "expect": {
+        "op": "==",
+        "value": 0
+      }
+    },
+    {
+      "name": "a blast beside the lantern makes them flee",
+      "seconds": 5,
+      "setup": {
+        "wind": 0.1,
+        "gust": 0,
+        "spread": 8,
+        "sun": 0.2
+      },
+      "events": [
+        {
+          "type": "blast",
+          "at": 3,
+          "where": "lantern"
+        }
+      ],
+      "measure": "everInState:fleeing",
+      "expect": {
+        "op": ">=",
+        "value": 2
+      }
+    },
+    {
+      "name": "they settle again once the blast has passed",
+      "seconds": 20,
+      "setup": {
+        "wind": 0.1,
+        "gust": 0,
+        "spread": 8,
+        "sun": 0.6
+      },
+      "events": [
+        {
+          "type": "blast",
+          "at": 2,
+          "where": "lantern"
+        }
+      ],
+      "measure": "inState:fleeing",
+      "expect": {
+        "op": "==",
+        "value": 0
+      }
     }
   ],
   "look": {
     "draw": "moth",
     "colour": "#e8e2cc"
-  }
+  },
+  "states": {
+    "resting": {},
+    "drawn": {},
+    "singed": {},
+    "fleeing": {}
+  },
+  "initialState": "resting",
+  "transitions": [
+    {
+      "from": "resting",
+      "to": "drawn",
+      "when": {
+        "all": [
+          {
+            "sense": "light",
+            "below": 0.25
+          },
+          {
+            "sense": "near:lantern",
+            "above": 0.2
+          },
+          {
+            "sense": "smoke",
+            "below": 0.1
+          }
+        ],
+        "for": 2
+      },
+      "label": "assumed",
+      "note": "dusk, with the lantern near"
+    },
+    {
+      "from": "drawn",
+      "to": "resting",
+      "when": {
+        "sense": "light",
+        "above": 0.45,
+        "for": 5
+      },
+      "label": "assumed",
+      "note": "daylight returns"
+    },
+    {
+      "from": "drawn",
+      "to": "resting",
+      "when": {
+        "sense": "smoke",
+        "above": 0.25
+      },
+      "label": "assumed",
+      "note": "smoke breaks the attraction to the light"
+    },
+    {
+      "from": "resting",
+      "to": "fleeing",
+      "when": {
+        "sense": "disturbance",
+        "above": 0.35
+      },
+      "label": "assumed"
+    },
+    {
+      "from": "drawn",
+      "to": "fleeing",
+      "when": {
+        "sense": "disturbance",
+        "above": 0.35
+      },
+      "label": "assumed"
+    },
+    {
+      "from": "fleeing",
+      "to": "resting",
+      "when": {
+        "all": [
+          {
+            "elapsedInState": {
+              "atLeast": 6
+            }
+          },
+          {
+            "sense": "disturbance",
+            "below": 0.05
+          }
+        ]
+      },
+      "label": "assumed",
+      "note": "settles after 6 s of quiet"
+    },
+    {
+      "from": "resting",
+      "to": "singed",
+      "when": {
+        "sense": "heat",
+        "above": 0.35,
+        "for": 1
+      },
+      "label": "assumed"
+    },
+    {
+      "from": "drawn",
+      "to": "singed",
+      "when": {
+        "sense": "heat",
+        "above": 0.35,
+        "for": 1
+      },
+      "label": "assumed",
+      "note": "flew too close to a flame"
+    },
+    {
+      "from": "singed",
+      "to": "resting",
+      "when": {
+        "all": [
+          {
+            "elapsedInState": {
+              "atLeast": 20
+            }
+          },
+          {
+            "sense": "heat",
+            "below": 0.05
+          }
+        ]
+      },
+      "label": "assumed"
+    }
+  ]
 }

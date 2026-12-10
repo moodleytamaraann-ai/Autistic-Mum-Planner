@@ -231,15 +231,31 @@ class VolumeEngine {
 }
 
 // ---------- object engine: bodies pushed by forces ----------
+// Named object constants for bodies with states. Labels: ASSUMED; ARTISTIC.
+const OBJECT_CONST = {
+  heatReach: 2.5,           // ASSUMED: a burning body's heat reaches this many body sizes
+  smokePaint: .03,          // ARTISTIC: converts a state's smoke output to a paint value
+};
 class ObjectEngine {
   constructor(script, world, rng) { this.script = script; this.world = world; this.rng = rng; this.base = tendencyBase(script); const s = script.setup, [a, b] = s.area || [60, 940];
-    this.bodies = Array.from({ length: s.count }, (_, n) => ({ id: n, x: a + rng() * (b - a), y: GROUND - 2, vx: 0, vy: 0, ang: rng() * 6.28, spin: 0, ground: true, ph: rng() * 6.28 })); }
+    this.bodies = Array.from({ length: s.count }, (_, n) => ({ id: n, x: a + rng() * (b - a), y: GROUND - 2, vx: 0, vy: 0, ang: rng() * 6.28, spin: 0, ground: true, ph: rng() * 6.28 }));
+    // optional states (standard 1.1), one per body; without states the original burn logic is used
+    if (script.states) for (const o of this.bodies) o.fsm = { state: script.initialState, tIn: 0, holds: [] }; }
   step(dt) {
-    const T = this.base, w = this.world, R = this.rng;
+    const T = this.base, w = this.world, R = this.rng, S = this.script.states;
+    if (S) {   // 1. every body decides its next state from the CURRENT states of all bodies, then all apply together
+      const burning = this.bodies.filter(o => S[o.fsm.state].writes && S[o.fsm.state].writes.heat);
+      const next = this.bodies.map(o => {
+        const sense = n => { if (n !== 'heat') return senseAt(w, o.x, o.y, n); let h = senseAt(w, o.x, o.y, 'heat'); for (const q of burning) { if (q === o) continue; const Rr = Math.max(CELL, T.size * OBJECT_CONST.heatReach), d2 = (o.x - q.x) ** 2 + (o.y - q.y) ** 2; h = Math.max(h, S[q.fsm.state].writes.heat * Math.exp(-d2 / (Rr * Rr))); } return clamp(h); };
+        return stateNext(o.fsm, this.script.transitions || [], dt, { sense, prop: k => applyReactions(this.script, T, k, sense) });
+      });
+      this.bodies.forEach((o, i) => { if (stateApply(o.fsm, next[i]) && S[o.fsm.state].terminal) o.burnt = true; });
+      for (const o of this.bodies) { const wr = S[o.fsm.state].writes; if (!wr) continue; if (wr.heat) paint(w, 'heat', o.x, o.y, wr.heat, Math.max(CELL, T.size * OBJECT_CONST.heatReach)); if (wr.smoke) paint(w, 'smoke', o.x, o.y, OBJECT_CONST.smokePaint * wr.smoke, T.size, true); }
+    }
     for (const o of this.bodies) {
-      if (o.burnt) continue;
+      if (S ? S[o.fsm.state].immobile : o.burnt) continue;
       const sense = n => senseAt(w, o.x, o.y, n), eff = k => applyReactions(this.script, T, k, sense);
-      { const hot = senseAt(w, o.x, o.y, 'heat'); o.burn = hot > eff('ignitionHeat') ? (o.burn || 0) + dt : Math.max(0, (o.burn || 0) - dt * .5); if (o.burn >= eff('burnTime')) { o.burnt = true; w.addLog(this.script.name, 'a body burned away'); continue; } }
+      if (!S) { const hot = senseAt(w, o.x, o.y, 'heat'); o.burn = hot > eff('ignitionHeat') ? (o.burn || 0) + dt : Math.max(0, (o.burn || 0) - dt * .5); if (o.burn >= eff('burnTime')) { o.burnt = true; w.addLog(this.script.name, 'a body burned away'); continue; } }
       const [u, v] = w.wind(o.x, o.y - T.size * .5), rel = Math.hypot(u - o.vx, v - o.vy);
       if (o.ground) {
         if (rel > eff('liftThreshold')) { o.ground = false; o.vy = -(rel - eff('liftThreshold')) * .6 - 20 * R(); o.vx += u * .3; }
@@ -260,7 +276,7 @@ class ObjectEngine {
   }
   publicState() { return { bodies: this.bodies, tendencies: this.base }; }
   hashInto(mix) { for (const o of this.bodies) { mix(o.x); mix(o.y); } }
-  metric(name) { const b = this.bodies; if (name === 'airborne') return this.peakAir || 0; if (name === 'burnt') return b.filter(o => o.burnt).length; if (name === 'meanHeight') return b.reduce((a, o) => a + GROUND - o.y, 0) / b.length; if (name === 'meanX') return b.reduce((a, o) => a + o.x, 0) / b.length; }
+  metric(name, arg) { const b = this.bodies; if (name === 'inState') return b.filter(o => o.fsm && o.fsm.state === arg).length; if (name === 'airborne') return this.peakAir || 0; if (name === 'burnt') return b.filter(o => o.burnt).length; if (name === 'meanHeight') return b.reduce((a, o) => a + GROUND - o.y, 0) / b.length; if (name === 'meanX') return b.reduce((a, o) => a + o.x, 0) / b.length; }
   inspect() { return { bodies: this.bodies.length, airborne: this.metric('airborne') }; }
 }
 
@@ -269,10 +285,11 @@ class ObjectEngine {
 function stateCond(c, ctx, carrier) {
   if (c.any) return c.any.some(x => stateCond(x, ctx, carrier));
   if (c.all) return c.all.every(x => stateCond(x, ctx, carrier));
-  if (c.elapsedInState) { const e = c.elapsedInState; return carrier.tIn >= (Object.prototype.hasOwnProperty.call(e, 'atLeast') ? e.atLeast : ctx.prop(e.atLeastMaterial)); }
+  if (c.elapsedInState) { const e = c.elapsedInState; return carrier.tIn >= (Object.prototype.hasOwnProperty.call(e, 'atLeast') ? e.atLeast : ctx.prop(e.atLeastMaterial ?? e.atLeastProperty)); }
   const x = ctx.sense(c.sense), has = k => Object.prototype.hasOwnProperty.call(c, k);
   if (has('above')) return x > c.above; if (has('below')) return x < c.below;
-  if (has('aboveMaterial')) return x > ctx.prop(c.aboveMaterial); return x < ctx.prop(c.belowMaterial);
+  if (has('aboveMaterial')) return x > ctx.prop(c.aboveMaterial); if (has('belowMaterial')) return x < ctx.prop(c.belowMaterial);
+  if (has('aboveProperty')) return x > ctx.prop(c.aboveProperty); return x < ctx.prop(c.belowProperty);
 }
 // Advances time in state, updates the hold timers and returns the state to move to (or null). Does not apply it.
 function stateNext(carrier, transitions, dt, ctx) {
@@ -436,6 +453,9 @@ class FireEngine {
     this.ignitionFraction = s.ignitionFraction ?? .005;   // ASSUMED: share of fuel already involved at ignition (the curve is near zero at 0)
     this.curveH = this.burnCurve ? curveTimeFactor(this.burnCurve, this.ignitionFraction, 1 - FIRE_CONST.outFuel) : null;
     this.massLossNow = 0; this.Qkw = 0; this.Qpeak = 0; this.heskestadValid = false;
+    // optional life-cycle states (standard 1.1): stages driven by the fire's own quantities (self:...) instead of fixed fuel thresholds
+    if (script.states) { this.fsm = { state: script.initialState, tIn: 0, holds: [] }; this.visited = [script.initialState]; }
+    this.peakFraction = this.burnCurve ? this.burnCurve.reduce((m, p) => p[1] > m[1] ? p : m)[0] : 0;   // burned fraction where the measured curve peaks
     this.heatNow = 0; this.damp = 0; this.p = []; this.acc = 0; this.emberAcc = 0;
     this.flameScale = 1;   // RENDER ONLY: set from the element mixer. Scales how the flame is drawn, never the physics.
     this.clock = 0;        // seconds, for the flicker
@@ -459,8 +479,9 @@ class FireEngine {
       } else this.fuel = this.fuelMass ? Math.max(0, this.fuel - T.massLossRate * mix * windUse * dt / this.fuelMass)   // mass model: kg/s over the fuel mass
                                        : Math.max(0, this.fuel - T.burnRate * mix * windUse * dt);                       // fraction model (unchanged)
     }
-    this.stage = this.fuel <= FIRE_CONST.outFuel ? 'out' : this.fuel < FIRE_CONST.smoulderFuel ? 'smoulder' : 'flame';
-    const live = this.stage === 'flame' ? 1 : this.stage === 'smoulder' ? FIRE_CONST.smoulderLive : 0;
+    if (!this.fsm) this.stage = this.fuel <= FIRE_CONST.outFuel ? 'out' : this.fuel < FIRE_CONST.smoulderFuel ? 'smoulder' : 'flame';
+    else this.stage = this.fsm.state;
+    const live = this.fsm ? (this.fsm.state === 'out' ? 0 : 1) : this.stage === 'flame' ? 1 : this.stage === 'smoulder' ? FIRE_CONST.smoulderLive : 0;
     // Physical flame length (Heskestad, source-derived equation; inputs are assumed for the campfire).
     // Q (kW) = live × mass loss rate (kg/s) × heat of combustion (kJ/kg). L (m) = 0.235·Q^(2/5) − 1.02·D.
     if (this.fuelMass && this.diameter && this.heatOfCombustion) {
@@ -478,6 +499,11 @@ class FireEngine {
     const heat = this.burnCurve && this.Qpeak > 0 ? clamp(this.Qkw / this.Qpeak, 0, 1)   // curve fires: heat = Q / Q-peak, a ratio of real heat release
                : clamp(live * (this.fuelMass ? 1 : this.fuel) * eff('heatIntensity') * (1 - this.damp) * mix, 0, 1);
     this.heatNow = heat;
+    if (this.fsm) {   // life-cycle stage from the fire's own state; applied for the next step
+      const self = { heatRatio: this.Qpeak > 0 ? this.Qkw / this.Qpeak : 0, burnedFraction: 1 - this.fuel, pastPeak: 1 - this.fuel >= this.peakFraction ? 1 : 0, inFlameRange: this.heskestadValid ? 1 : 0, fuel: this.fuel };
+      const to = stateNext(this.fsm, this.script.transitions || [], dt, { sense: n => n.startsWith('self:') ? self[n.slice(5)] : senseAt(w, src.x, src.y, n), prop: () => 0 });
+      if (stateApply(this.fsm, to)) { this.visited.push(to); w.addLog(this.script.name, 'stage: ' + to); }
+    }
     // 2. heat and smoke go into the shared fields
     this.clock += dt;
     const fs = 1 + eff('flickerDepth') * Math.sin(2 * Math.PI * eff('flickerHz') * this.clock);   // flicker: deterministic pulse of the flame height. The visual flame-size control (this.flameScale) is render-only and does not enter the physics.
@@ -526,9 +552,12 @@ class FireEngine {
   }
   publicState() { return { parcels: this.p, fuel: this.fuel, stage: this.stage, tendencies: this.base }; }
   hashInto(mix) { mix(this.fuel); mix(this.p.length); for (let i = 0; i < this.p.length; i += 4) { mix(this.p[i].x); mix(this.p[i].y); } }
-  metric(name) {
+  metric(name, arg) {
     const fl = this.p.filter(q => q.kind === 'flame' && q.age > .05);
     if (name === 'fuel') return this.fuel;
+    if (name === 'everInState') return this.visited && this.visited.includes(arg) ? 1 : 0;
+    if (name === 'allStagesInOrder') { if (!this.visited) return 0; const trs = this.script.transitions || [], n = Object.keys(this.script.states).length, v = this.visited;   // every state visited once, each step along a defined transition
+      return v.length === n && new Set(v).size === n && v.every((s, i) => i === 0 || trs.some(t => t.from === v[i - 1] && t.to === s)) ? 1 : 0; }
     if (name === 'flameLengthM') return this.flameLengthM;
     if (name === 'flameRenderPx') return this.flameRenderPx;
     if (name === 'flameTipPx') return this.tipEma ?? 0;

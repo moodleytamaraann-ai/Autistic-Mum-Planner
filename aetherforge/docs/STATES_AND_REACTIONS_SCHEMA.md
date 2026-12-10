@@ -109,3 +109,18 @@ Single-seed tests of the two order claims were removed because they failed on so
 **The gecko (version 1.1):** states calm, alert and scorched. A disturbance above 0.3 makes it alert; 8 s of quiet calms it; 1.5 s of strong heat (above 0.35) scorches it; it recovers after 30 s away from heat. An alert gecko retreats more readily (+0.25), a scorched gecko seeks cover (+0.5) and does not bask (−0.3). All ASSUMED.
 
 **Tests** (`tests/test-creature-states.mjs` and the gecko's built-in tests): 7 validator rejections; a creature without states is still valid on 1.0; a blast at 2 s makes it alert at once and it calms after 8 s; 1 s of heat does not scorch it, 5 s does, for the 30 s recovery; a scorched gecko chose cover for 16 s and never basked, an unheated one never chose cover; the same seed gives the same states; all 4 gecko built-in tests pass (its 2 original tests unchanged).
+
+## 12. Batch 2 (10 Dec 2026): leaves, the fire's life cycle, the moth
+
+**Standard 1.1 now covers four types:** structures (per part), creatures (per individual), objects (per body) and fires (per fire). Forces, particles and volumes do not carry states.
+
+- **Objects** may write heat and smoke (not spawn), use `immobile`, and refer to their own tendencies with `aboveProperty`, `belowProperty` and `elapsedInState.atLeastProperty`. Objects without states keep the original burn logic.
+- **Fires** may read their own quantities as `self:<name>` (`heatRatio`, `burnedFraction`, `pastPeak`, `inFlameRange`, `fuel`). Fires without states (the test fire) keep the fuel thresholds.
+
+**Leaves:** dry, wet, smouldering, flaming, ash. Wet leaves do not catch; smouldering goes out if the heat goes away; a flaming leaf lights one 6 units away, not one 220 away; ash stays put in a gale. The combined scenario was re-recorded on purpose (flaming leaves give off heat, which loosens nearby leaves).
+
+**Campfire life cycle:** growth, developed (4.5 min), decline (14.4 min), smouldering (23.0 min), out (28.5 min). Thresholds are labelled values in the script, not code constants.
+
+**Moth:** resting, drawn (dusk with the lantern near, no smoke), fleeing (after a blast, settles after 6 s of quiet), singed (1 s of strong heat; then it roosts and avoids the light). An unhurt moth sought the light for 22 s; a singed one never did and roosted instead.
+
+**A test that changed, and why:** two existing tests checked that moths leave smoke drifting over their roost at dusk (sun 0.05). With states, dusk is when moths are drawn to the lantern, about 300 units from that smoke, so they never met it. That is a change in where moths are at dusk, not a loss of smoke avoidance. With the owner's approval both tests now run at sun 0.3, where moths are not drawn. The moth's own test passes on seeds 3, 5, 7, 11, 13 and 21; the runtime test shows exposure 0.000 against 0.281 without the behaviour.
