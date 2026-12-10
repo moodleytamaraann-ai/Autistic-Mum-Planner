@@ -210,7 +210,7 @@ class VolumeEngine {
       const inf = this.mode === 'near' ? w.influence(this.at, x, y) : 1; if (this.mode === 'near' && inf < VOLUME_CONST.nearInfluenceMin) { G[k] -= G[k] * (T.evaporate + VOLUME_CONST.nearEvaporateExtra) * dt; continue; }
       const RH = w.relHumidity(x, y, T.moistureBonus * (this.mode === 'near' ? inf : 0));
       const eff = n => hasR ? applyReactions(this.script, T, n, s => s === 'humidity' ? RH : senseAt(w, x, y, s)) : T[n];
-      G[k] = clamp(G[k] + (eff('condense') * (this.mix ?? 1) * Math.max(0, RH - 1) - eff('evaporate') * Math.max(0, 1 - RH) * G[k] - eff('sunBurnOff') * sun * G[k]) * dt);
+      G[k] = clamp(G[k] + (eff('condense') * (this.mix ?? 1) * Math.max(0, RH - 1) - eff('evaporate') * Math.max(0, 1 - RH) * G[k] - eff('sunBurnOff') * sun * G[k] - (T.windMixing ? eff('windMixing') * Math.max(0, senseAt(w, x, y, 'wind') - eff('windMixingFrom')) * G[k] : 0)) * dt);
     }
     // drift with the wind, settle or lift, light smoothing; the ground is a zero-flux boundary
     const GR = Math.floor(GROUND / CELL) - 1, out = this.tmp, drift = T.driftScale, fall = T.settle;

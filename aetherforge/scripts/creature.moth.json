@@ -236,7 +236,7 @@
   ],
   "tests": [
     {
-      "name": "land and brace in strong wind",
+      "name": "land and brace in a gentle breeze (Beaufort 3, 5.3 m/s at 10 m)",
       "seconds": 12,
       "setup": {
         "wind": 0.418,

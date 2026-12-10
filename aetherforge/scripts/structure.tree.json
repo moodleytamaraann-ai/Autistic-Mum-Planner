@@ -412,7 +412,7 @@
       }
     },
     {
-      "name": "a tree 345 units from the fire is untouched within 10 minutes, even in strong wind",
+      "name": "a tree 345 units from the fire is untouched within 10 minutes, even in a light breeze (Beaufort 2)",
       "seconds": 600,
       "with": [
         "element.campfire"

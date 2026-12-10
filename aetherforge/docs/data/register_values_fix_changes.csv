@@ -1,0 +1,8 @@
+id,variable,value_in_code,status,note
+V007,Pixels per metre,50 units/m,defined,scene 20 m × 12.1 m
+V035,Wind slider to m/s,0..10 m/s linear; 500 units/s at control 1,defined,one Studio reading ENV.currentWindMs; PX_PER_MS 6.3 removed
+V013,Campfire flicker,2.13 Hz,calculated,"f = 0.48 sqrt(g/D), D = 0.5 m; extrapolated"
+V036,Wind sense full scale,220,assumed,220 units/s = 4.4 m/s reads as wind sense 1
+V037,Wind mixing rate (windMixing),8,assumed,8 per unit wind sense above 0.35
+V038,Wind mixing start (windMixingFrom),0.35,assumed,0.35 (about 2 m/s at 10 m near the ground)
+V039,Lift threshold (liftThreshold),110 (was 70),assumed,"110: lift starts about 5 m/s, all by 7.6 m/s (10 m)"

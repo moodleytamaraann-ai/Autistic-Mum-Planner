@@ -73,6 +73,8 @@ export const TYPES = {
       condense: T('1/s', 0, 5, .9, 'growth rate per unit supersaturation'),
       evaporate: T('1/s', 0, 5, .35, 'fade rate when the air is not saturated'),
       sunBurnOff: T('1/s', 0, 2, .16, 'fade rate per unit sunlight'),
+      windMixing: T('1/s', 0, 20, 0, 'fade rate per unit of wind sense above windMixingFrom (wind mixes fog away)'),
+      windMixingFrom: T('', 0, 1, 0, 'wind sense below which the wind does not mix it away'),
       settle: T('px/s', -40, 40, 5, 'sinks (positive) or lifts (negative)'),
       driftScale: T('', 0, 1, .25, 'how much the wind moves it'),
       moistureBonus: T('°C', 0, 8, 0, 'extra dew point near the source tag (water)'),

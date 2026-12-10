@@ -2038,6 +2038,8 @@
         condense: T("1/s", 0, 5, 0.9, "growth rate per unit supersaturation"),
         evaporate: T("1/s", 0, 5, 0.35, "fade rate when the air is not saturated"),
         sunBurnOff: T("1/s", 0, 2, 0.16, "fade rate per unit sunlight"),
+        windMixing: T("1/s", 0, 20, 0, "fade rate per unit of wind sense above windMixingFrom (wind mixes fog away)"),
+        windMixingFrom: T("", 0, 1, 0, "wind sense below which the wind does not mix it away"),
         settle: T("px/s", -40, 40, 5, "sinks (positive) or lifts (negative)"),
         driftScale: T("", 0, 1, 0.25, "how much the wind moves it"),
         moistureBonus: T("\xB0C", 0, 8, 0, "extra dew point near the source tag (water)"),
@@ -3047,7 +3049,7 @@
         }
         const RH = w.relHumidity(x, y, T2.moistureBonus * (this.mode === "near" ? inf : 0));
         const eff = (n) => hasR ? applyReactions(this.script, T2, n, (s) => s === "humidity" ? RH : senseAt(w, x, y, s)) : T2[n];
-        G[k] = clamp(G[k] + (eff("condense") * (this.mix ?? 1) * Math.max(0, RH - 1) - eff("evaporate") * Math.max(0, 1 - RH) * G[k] - eff("sunBurnOff") * sun * G[k]) * dt);
+        G[k] = clamp(G[k] + (eff("condense") * (this.mix ?? 1) * Math.max(0, RH - 1) - eff("evaporate") * Math.max(0, 1 - RH) * G[k] - eff("sunBurnOff") * sun * G[k] - (T2.windMixing ? eff("windMixing") * Math.max(0, senseAt(w, x, y, "wind") - eff("windMixingFrom")) * G[k] : 0)) * dt);
       }
       const GR = Math.floor(GROUND / CELL) - 1, out = this.tmp, drift = T2.driftScale, fall = T2.settle;
       const g = (a, b) => {
@@ -4547,7 +4549,7 @@
       ],
       "tests": [
         {
-          "name": "land and brace in strong wind",
+          "name": "land and brace in a gentle breeze (Beaufort 3, 5.3 m/s at 10 m)",
           "seconds": 12,
           "setup": {
             "wind": 0.418,
@@ -5527,6 +5529,17 @@
         "obscures": {
           "value": 0.9,
           "label": "assumed"
+        },
+        "windMixing": {
+          "value": 8,
+          "unit": "1/s",
+          "label": "assumed",
+          "note": "Wind mixes fog away. Calibrated 10 Dec 2026 to the Beaufort scale's land descriptions (WMO; a convention, not a measurement). Wind control 1 = 10 m/s at the 3 m reference height; 10 m Beaufort speeds converted with the log wind law (z0 = 0.03 m, assumed): 10 m speed = 1.26 x the 3 m speed. Result: 96% of calm-air fog stays at 1.3 m/s, 73% at 2.5 m/s, 12% at Beaufort 4 (5.5 m/s), matching the convention that fog holds in light winds and disperses from Beaufort 4."
+        },
+        "windMixingFrom": {
+          "value": 0.35,
+          "label": "assumed",
+          "note": "wind sense below which wind does not mix fog away (about 2 m/s at 10 m near the ground)"
         }
       },
       "reactions": [],
@@ -5941,9 +5954,10 @@
           "note": "leaves fall slowly"
         },
         "liftThreshold": {
-          "value": 70,
+          "value": 110,
           "label": "assumed",
-          "note": "wind speed needed to lift a dry leaf"
+          "note": "wind speed at the leaf (near the ground) needed to lift a dry leaf; was 70. Calibrated 10 Dec 2026 to the Beaufort scale's land descriptions (WMO; a convention, not a measurement). Wind control 1 = 10 m/s at the 3 m reference height; 10 m Beaufort speeds converted with the log wind law (z0 = 0.03 m, assumed): 10 m speed = 1.26 x the 3 m speed. Result: none lift at 3.8 m/s, some from 5 m/s, all by 7.6 m/s: Beaufort 4 'raises dust and loose paper'.",
+          "unit": "units/s"
         },
         "tumble": {
           "value": 6,
@@ -6002,10 +6016,10 @@
       ],
       "tests": [
         {
-          "name": "strong gusty wind lifts leaves",
+          "name": "a fresh breeze (Beaufort 5, 9.3 m/s at 10 m) lifts leaves",
           "seconds": 8,
           "setup": {
-            "wind": 0.396,
+            "wind": 0.74,
             "gust": 0.6,
             "spread": 8,
             "sun": 0.7
@@ -6017,10 +6031,10 @@
           }
         },
         {
-          "name": "calm air leaves them resting",
+          "name": "a light breeze (Beaufort 2, 3.3 m/s at 10 m) leaves them resting",
           "seconds": 8,
           "setup": {
-            "wind": 0.022,
+            "wind": 0.26,
             "gust": 0,
             "spread": 8,
             "sun": 0.7
@@ -6035,7 +6049,7 @@
           "name": "wet leaves lift less than dry ones",
           "seconds": 8,
           "setup": {
-            "wind": 0.308,
+            "wind": 0.5,
             "gust": 0.4,
             "spread": 1,
             "sun": 0.05
@@ -6046,7 +6060,7 @@
           },
           "compare": {
             "setup": {
-              "wind": 0.308,
+              "wind": 0.5,
               "gust": 0.4,
               "spread": 8,
               "sun": 0.7
@@ -6602,7 +6616,7 @@
           }
         },
         {
-          "name": "a tree 345 units from the fire is untouched within 10 minutes, even in strong wind",
+          "name": "a tree 345 units from the fire is untouched within 10 minutes, even in a light breeze (Beaufort 2)",
           "seconds": 600,
           "with": [
             "element.campfire"
@@ -12737,7 +12751,7 @@
           h += '<h4>Air</h4>' + num('tempC', 'Temperature °C', 0.5, -40, 50) + num('rh', 'Humidity %', 1, 1, 100) + num('visibilityKm', 'Visibility km', 0.1, 0.05, 100);
           h += '<p class="tm-note">Dew point ' + ENV.dewPoint().toFixed(1) + ' °C (Magnus). Extinction β = ' + ENV.beta().toFixed(3) + ' /km (Koschmieder, 3.912 / visibility).</p>';
           h += '<h4>Wind</h4>' + num('beaufort', 'Beaufort 0–12', 1, 0, 12) + '<div class="tm-row">' + chk('windToRight', 'Blows towards the right') + '</div>';
-          h += '<p class="tm-note">' + ENV.windMs().toFixed(1) + ' m/s at 10 m (WMO Beaufort). Sand lifts above friction velocity ' + dl.ustarT.toFixed(2) + ' m/s (Bagnold, 200 µm sand assumed); now ' + dl.ustar.toFixed(2) + ' m/s.' + (TM.ppm ? '' : ' Without a Units scale, wind is mapped artistically (Beaufort/12 of the slider range).') + '</p>';
+          h += '<p class="tm-note">Wind now ' + Math.abs(ENV.currentWindMs()).toFixed(1) + ' m/s, from the ' + ENV.windSource() + (ENV.s.links.wind ? ' (WMO, at 10 m)' : ' (0 to 10 m/s; switch on the wind link to set it by Beaufort)') + '. Sand lifts above friction velocity ' + dl.ustarT.toFixed(2) + ' m/s (Bagnold, 200 µm sand assumed); now ' + dl.ustar.toFixed(2) + ' m/s.' + (TM.ppm ? '' : ' Without a Units scale, wind is mapped artistically (Beaufort/12 of the slider range).') + '</p>';
           h += '<h4>Light</h4><div class="tm-col"><label class="tm-chk"><input type="checkbox" data-onelight="1"' + (S.links.atmosLight && S.links.godrays && S.links.relightKey && S.links.worldSun ? ' checked' : '') + '> <b>One sun for every lab</b> (Atmosphere, Sun Rays, Relight, Virtual Stage, key azimuth)</label></div><div class="tm-row"><label>Light colour</label><select data-env="lightColour"><option value="sun"' + (S.lightColour !== 'plate' ? ' selected' : '') + '>From the sun (physics)</option><option value="plate"' + (S.lightColour === 'plate' ? ' selected' : '') + (PLATE.tint ? '' : ' disabled') + '>From the plate (needs Match plate)</option></select></div>' + '<h4>Links (off = lab keeps its own setting)</h4><div class="tm-col">' + chk('atmosLight', 'Atmosphere key light follows the sun', true) + chk('godrays', 'Sun Rays source follows the sun', true) + chk('relightKey', '3D Relight key orb follows the sun', true) + chk('worldSun', 'Virtual Stage sun height follows the sun', true) + chk('wind', 'Wind slider follows Beaufort', true) + chk('haze', '2.5D haze and Virtual Stage fog follow visibility', true) + '</div>';
           var DI = ENV.s.sunMode === 'real' ? SKY.dayInfo() : null, RB = SKY.rainbowState();
           h += '<h4>Sky and light physics</h4><div class="tm-col">' + chk('rainbow', 'Rainbow (needs rain, sun behind the camera, sun lower than 42°)') + chk('halo', '22° ice halo and sun dogs (needs ice-crystal cloud)') + chk('sunPath', 'Sun path overlay (Weather, Sun Rays, Relight tabs)') + chk('physFire', 'Ember colour from Planck’s law (blackbody temperature)') + chk('shotNoise', 'Photon shot-noise grain from the plate (after Match plate)') + '</div>';
@@ -12900,10 +12914,14 @@
       // ---- air and wind
       E.dewPoint = function () { var a = 17.62, b = 243.12, T = E.s.tempC, g = Math.log(Math.max(1, E.s.rh) / 100) + a * T / (b + T); return b * g / (a - g); };   // Magnus
       E.windMs = function () { return 0.836 * Math.pow(Math.max(0, E.s.beaufort), 1.5); };                                                    // WMO Beaufort
+      // The one wind reading in m/s for the whole Studio (owner decision 10 Dec 2026, Register V035): the Beaufort setting (WMO) when the
+      // environment drives the wind, otherwise the wind slider read linearly as 0 to 10 m/s. Signed: positive blows to the right.
+      E.currentWindMs = function () { if (E.s.links.wind) return E.windMs() * (E.s.windToRight ? 1 : -1); var w = Math.max(-1, Math.min(1, state.cgi.wind)); return w * 10; };
+      E.windSource = function () { return E.s.links.wind ? 'Beaufort ' + E.s.beaufort : 'wind slider'; };
       E.ustar = function (U10, z0) { return 0.40 * U10 / Math.log(10 / z0); };                                                                   // log wind law, kappa 0.40
       E.dustThreshold = function () { var rp = 2650, ra = 1.225, d = 0.0002; return 0.1 * Math.sqrt((rp - ra) / ra * 9.81 * d); };               // Bagnold, 200 um sand (assumed)
       E.dustLift = function () {
-        var U = E.s.links.wind ? E.windMs() : 0.836 * Math.pow(12 * Math.min(1, Math.abs(state.cgi.wind)), 1.5);
+        var U = Math.abs(E.currentWindMs());
         var us = E.ustar(U, 0.001), ut = E.dustThreshold();
         return { U: U, ustar: us, ustarT: ut, lift: Math.max(0, Math.min(1, (us - ut) / (ut * 1.5))) };
       };
@@ -14012,11 +14030,13 @@
       var world = null, fire = null, tree = null, on = false, acc = 0, lastTs = null, frames = 0, rows = [], recording = false, msgUntil = 0, outSince = 0, cycles = 0;
       function say(t) { $a('afFireStatus').textContent = t; msgUntil = Date.now() + 5000; }   // a message stays 5 s, then the live status returns
 
-      function windU() {
+      function windMs() {   // the Studio's one wind reading (ENV.currentWindMs), capped at the behaviour scene's 10 m/s
         if (!$a('afWind').checked) return 0;
-        var w = Math.max(-1, Math.min(1, state.cgi.wind));
-        return w * WIND_MAX_MS * UNITS_PER_M;   // units/s; same mapping as the gusty-wind scene (world.ctl.wind = |w|)
+        var u = (typeof ENV !== 'undefined' && ENV.currentWindMs) ? ENV.currentWindMs() : Math.max(-1, Math.min(1, state.cgi.wind)) * WIND_MAX_MS;
+        return Math.max(-WIND_MAX_MS, Math.min(WIND_MAX_MS, u));
       }
+      function windCapped() { return $a('afWind').checked && typeof ENV !== 'undefined' && ENV.currentWindMs && Math.abs(ENV.currentWindMs()) > WIND_MAX_MS; }
+      function windU() { return windMs() * UNITS_PER_M; }   // units/s at 50 units per metre
       function build() {
         world = new AF.World({ seed: 7 });
         var fid = $a('afFireType').value;
@@ -14049,7 +14069,7 @@
           world.ctl.temp = ENV.s.tempC; world.ctl.spread = Math.max(0, ENV.s.tempC - ENV.dewPoint());
           var el = ENV.sun ? ENV.sun().el : 30; world.ctl.sun = Math.max(0, Math.min(1, Math.sin(el * Math.PI / 180)));
         }
-        if ($a('afGusty').checked) { var sw = $a('afWind').checked ? Math.max(-1, Math.min(1, state.cgi.wind)) : 0; world.ctl.wind = Math.abs(sw); world.ctl.dir = sw < 0 ? -1 : 1; world.ctl.gust = typeof state.cgi.windTurbulence === 'number' ? state.cgi.windTurbulence : .4; }
+        if ($a('afGusty').checked) { var sw = windMs() / WIND_MAX_MS; world.ctl.wind = Math.abs(sw); world.ctl.dir = sw < 0 ? -1 : 1; world.ctl.gust = typeof state.cgi.windTurbulence === 'number' ? state.cgi.windTurbulence : .4; }
       }
       // Advances the fire in fixed 1/60 s steps from the frame clock. Returns steps taken.
       function stepTo(ts) {
@@ -14186,7 +14206,7 @@
           if (cv.id === 'behaviourFire') cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
           draw(cv);
           if (++frames % 15 === 0 && Date.now() >= msgUntil) $a('afFireStatus').textContent =
-            (tree ? 'tree: ' + tree.metric('partsBurning') + ' burning, ' + tree.metric('partsIgnited') + ' of ' + tree.parts.length + ' caught · ' : '') + (cycles ? 'cycle ' + (cycles + 1) + ' · ' : '') + (fire.burnCurve ? 'heat ' + fire.Qkw.toFixed(0) + ' kW · ' + (fire.heskestadValid ? 'flame length ' + fire.flameLengthM.toFixed(2) + ' m · tip/length ' + (fire.tipEma ? (fire.tipEma / fire.flameRenderPx).toFixed(2) : '–') : 'outside flame-length range') + ' · ' + fire.stage + ' · ' : '') + 'parcels ' + fire.p.length + ' · fuel ' + fire.fuel.toFixed(2) + ' · wind ' + (windU() / UNITS_PER_M).toFixed(1) + ' m/s · flicker ' + fire.base.flickerHz + ' Hz (' + ((fire.script.tendencies.flickerHz || {}).label || 'sample') + ')';
+            (tree ? 'tree: ' + tree.metric('partsBurning') + ' burning, ' + tree.metric('partsIgnited') + ' of ' + tree.parts.length + ' caught · ' : '') + (cycles ? 'cycle ' + (cycles + 1) + ' · ' : '') + (fire.burnCurve ? 'heat ' + fire.Qkw.toFixed(0) + ' kW · ' + (fire.heskestadValid ? 'flame length ' + fire.flameLengthM.toFixed(2) + ' m · tip/length ' + (fire.tipEma ? (fire.tipEma / fire.flameRenderPx).toFixed(2) : '–') : 'outside flame-length range') + ' · ' + fire.stage + ' · ' : '') + 'parcels ' + fire.p.length + ' · fuel ' + fire.fuel.toFixed(2) + ' · wind ' + Math.abs(windMs()).toFixed(1) + ' m/s' + (windCapped() ? ' (capped at 10)' : '') + ' · flicker ' + fire.base.flickerHz + ' Hz (' + ((fire.script.tendencies.flickerHz || {}).label || 'sample') + ')';
         } catch (err) { $a('afFireStatus').textContent = 'error: ' + err.message; }
       };
 

@@ -634,7 +634,7 @@ export const LIBRARY = [
   ],
   "tests": [
    {
-    "name": "land and brace in strong wind",
+    "name": "land and brace in a gentle breeze (Beaufort 3, 5.3 m/s at 10 m)",
     "seconds": 12,
     "setup": {
      "wind": 0.418,
@@ -1614,6 +1614,17 @@ export const LIBRARY = [
    "obscures": {
     "value": 0.9,
     "label": "assumed"
+   },
+   "windMixing": {
+    "value": 8,
+    "unit": "1/s",
+    "label": "assumed",
+    "note": "Wind mixes fog away. Calibrated 10 Dec 2026 to the Beaufort scale's land descriptions (WMO; a convention, not a measurement). Wind control 1 = 10 m/s at the 3 m reference height; 10 m Beaufort speeds converted with the log wind law (z0 = 0.03 m, assumed): 10 m speed = 1.26 x the 3 m speed. Result: 96% of calm-air fog stays at 1.3 m/s, 73% at 2.5 m/s, 12% at Beaufort 4 (5.5 m/s), matching the convention that fog holds in light winds and disperses from Beaufort 4."
+   },
+   "windMixingFrom": {
+    "value": 0.35,
+    "label": "assumed",
+    "note": "wind sense below which wind does not mix fog away (about 2 m/s at 10 m near the ground)"
    }
   },
   "reactions": [],
@@ -2028,9 +2039,10 @@ export const LIBRARY = [
     "note": "leaves fall slowly"
    },
    "liftThreshold": {
-    "value": 70,
+    "value": 110,
     "label": "assumed",
-    "note": "wind speed needed to lift a dry leaf"
+    "note": "wind speed at the leaf (near the ground) needed to lift a dry leaf; was 70. Calibrated 10 Dec 2026 to the Beaufort scale's land descriptions (WMO; a convention, not a measurement). Wind control 1 = 10 m/s at the 3 m reference height; 10 m Beaufort speeds converted with the log wind law (z0 = 0.03 m, assumed): 10 m speed = 1.26 x the 3 m speed. Result: none lift at 3.8 m/s, some from 5 m/s, all by 7.6 m/s: Beaufort 4 'raises dust and loose paper'.",
+    "unit": "units/s"
    },
    "tumble": {
     "value": 6,
@@ -2089,10 +2101,10 @@ export const LIBRARY = [
   ],
   "tests": [
    {
-    "name": "strong gusty wind lifts leaves",
+    "name": "a fresh breeze (Beaufort 5, 9.3 m/s at 10 m) lifts leaves",
     "seconds": 8,
     "setup": {
-     "wind": 0.396,
+     "wind": 0.74,
      "gust": 0.6,
      "spread": 8,
      "sun": 0.7
@@ -2104,10 +2116,10 @@ export const LIBRARY = [
     }
    },
    {
-    "name": "calm air leaves them resting",
+    "name": "a light breeze (Beaufort 2, 3.3 m/s at 10 m) leaves them resting",
     "seconds": 8,
     "setup": {
-     "wind": 0.022,
+     "wind": 0.26,
      "gust": 0,
      "spread": 8,
      "sun": 0.7
@@ -2122,7 +2134,7 @@ export const LIBRARY = [
     "name": "wet leaves lift less than dry ones",
     "seconds": 8,
     "setup": {
-     "wind": 0.308,
+     "wind": 0.5,
      "gust": 0.4,
      "spread": 1,
      "sun": 0.05
@@ -2133,7 +2145,7 @@ export const LIBRARY = [
     },
     "compare": {
      "setup": {
-      "wind": 0.308,
+      "wind": 0.5,
       "gust": 0.4,
       "spread": 8,
       "sun": 0.7
@@ -2689,7 +2701,7 @@ export const LIBRARY = [
     }
    },
    {
-    "name": "a tree 345 units from the fire is untouched within 10 minutes, even in strong wind",
+    "name": "a tree 345 units from the fire is untouched within 10 minutes, even in a light breeze (Beaufort 2)",
     "seconds": 600,
     "with": [
      "element.campfire"
