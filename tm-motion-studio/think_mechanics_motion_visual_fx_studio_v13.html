@@ -13520,6 +13520,7 @@
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afSmoke"> Smoke from the fire</label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afFog"> Ground fog</label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afGusty"> Gusty wind script instead of uniform studio wind</label>' +
+        '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afEnv" checked> Studio environment drives the scene (temperature, humidity, sun)</label>' +
         '<button id="afExport" style="margin-top:8px;width:100%">Export fire log (CSV)</button>' +
         '<div id="afFireStatus" style="margin-top:6px;color:#91a8b3">off</div>';
       var $a = function (id) { return document.getElementById(id); };
@@ -13557,6 +13558,12 @@
         fire.flameScale = (+$a('afFireSize').value) / 100;
         fire.src.x = +$a('afSrcX').value;
         fire.src.y = GROUND_RT - 8;   // the fire stands on the ground; height is not a control
+        // environment from the Studio (TM Core): air temperature, humidity as the gap to the dew point, and sunlight from the sun's height.
+        // Uses the Studio's own Magnus dew point. Sunlight = sin(elevation), 0 below the horizon (ASSUMED mapping).
+        if ($a('afEnv').checked && typeof ENV !== 'undefined' && ENV.s) {
+          world.ctl.temp = ENV.s.tempC; world.ctl.spread = Math.max(0, ENV.s.tempC - ENV.dewPoint());
+          var el = ENV.sun ? ENV.sun().el : 30; world.ctl.sun = Math.max(0, Math.min(1, Math.sin(el * Math.PI / 180)));
+        }
         if ($a('afGusty').checked) { var sw = $a('afWind').checked ? Math.max(-1, Math.min(1, state.cgi.wind)) : 0; world.ctl.wind = Math.abs(sw); world.ctl.dir = sw < 0 ? -1 : 1; world.ctl.gust = typeof state.cgi.windTurbulence === 'number' ? state.cgi.windTurbulence : .4; }
       }
       // Advances the fire in fixed 1/60 s steps from the frame clock. Returns steps taken.
@@ -13577,9 +13584,16 @@
       }
       // Scene elements drawn from their script state. Looks are ARTISTIC and never change the simulation.
       var CELL_RT = 20, GW_RT = 50;   // runtime field grid (ScriptRuntime.js CELL, GW)
+      var fogCv = null;
       function drawBack(ctx, k, ox, oy) {
         var fog = world.get('element.fog');
-        if (fog) { for (var j = 0; j < fog.g.length / GW_RT; j++) for (var i = 0; i < GW_RT; i++) { var v = fog.g[j * GW_RT + i]; if (v < .02) continue; ctx.fillStyle = 'rgba(205,214,222,' + Math.min(.55, v * .6).toFixed(3) + ')'; ctx.fillRect(ox + i * CELL_RT * k, oy + j * CELL_RT * k, CELL_RT * k + 1, CELL_RT * k + 1); } }
+        if (fog) {   // one pixel per field cell, scaled up with smoothing: a soft layer without seams
+          var GH_RT = fog.g.length / GW_RT;
+          if (!fogCv) { fogCv = document.createElement('canvas'); fogCv.width = GW_RT; fogCv.height = GH_RT; }
+          var fx2 = fogCv.getContext('2d'), img = fx2.createImageData(GW_RT, GH_RT);
+          for (var c = 0; c < fog.g.length; c++) { var v = fog.g[c]; img.data[c * 4] = 205; img.data[c * 4 + 1] = 214; img.data[c * 4 + 2] = 222; img.data[c * 4 + 3] = Math.round(255 * Math.min(.55, v * .6)); }
+          fx2.putImageData(img, 0, 0); ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(fogCv, ox, oy, GW_RT * CELL_RT * k, GH_RT * CELL_RT * k); ctx.restore();
+        }
         if (tree) {
           var P = tree.parts, S = tree.script.states, tt = world.t, X = function (p) { return ox + (p.x + Math.sin(tt * 2.2 + p.n * 1.7) * 7 * p.sway) * k; }, Y = function (p) { return oy + p.y * k; };
           var col = function (p) { if (p.state === 'intact') return p.kind === 'leafCluster' ? '#4a7a3a' : '#6b4a2a'; var lk = (S[p.state] && S[p.state].look) || {}; return lk.colour || '#6b4a2a'; };
