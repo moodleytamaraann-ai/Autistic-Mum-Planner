@@ -1702,7 +1702,7 @@
           <div>
             <div class="flex justify-between text-xs mb-1">
               <span class="text-zinc-300">Lateral Wind Velocity</span>
-              <span id="valCgiWind" class="font-mono text-sky-400">0.00</span>
+              <span id="valCgiWind" class="font-mono text-sky-400">0.0 m/s</span>
             </div>
             <input id="sliderCgiWind" type="range" min="-100" max="100" value="0" class="w-full" />
           </div>
@@ -12117,7 +12117,7 @@
       state.cgi.lighting.emitterY = 0.22;
       document.getElementById('selectCgiWeather').value = 'none';
       document.getElementById('sliderCgiWind').value = '0';
-      document.getElementById('valCgiWind').textContent = '0.00';
+      document.getElementById('valCgiWind').textContent = cgiWindText();
       updateCgiStateBadge();
     });
     document.getElementById('chkAtmosDepthShelter').addEventListener('change', e => { state.cgi.depthShelter = e.target.checked; });
@@ -12132,7 +12132,7 @@
     });
     document.getElementById('sliderCgiWind').addEventListener('input', e => {
       state.cgi.wind = Number(e.target.value) / 100;
-      document.getElementById('valCgiWind').textContent = state.cgi.wind.toFixed(2);
+      document.getElementById('valCgiWind').textContent = cgiWindText();
     });
     document.getElementById('sliderWindTurb').addEventListener('input', e => {
       state.cgi.windTurbulence = Number(e.target.value) / 100;
@@ -12849,6 +12849,8 @@
     // All maths is standard and labelled; every link and realism switch is OFF by default,
     // so the studio behaves as V9 until you turn something on.
     // =========================================================================
+    // Wind slider readout in m/s: the Studio's one wind reading (ENV.currentWindMs). Arrow shows direction.
+    function cgiWindText() { var u = (typeof ENV !== 'undefined' && ENV && ENV.currentWindMs) ? ENV.currentWindMs() : Math.max(-1, Math.min(1, state.cgi.wind)) * 10; return (u < 0 ? '← ' : u > 0 ? '→ ' : '') + Math.abs(u).toFixed(1) + ' m/s'; }
     var ENV = (function () {
       var E = {};
       var D2R = Math.PI / 180, R2D = 180 / Math.PI;
@@ -12948,7 +12950,7 @@
           var U = E.windMs(), w = TM.ppm ? (U * TM.ppm / 60) / 14 : E.s.beaufort / 12;
           w = Math.max(-1, Math.min(1, w)) * (E.s.windToRight ? 1 : -1);
           state.cgi.wind = w; setSlider('sliderCgiWind', String(Math.round(w * 100)), false);
-          var vw = document.getElementById('valCgiWind'); if (vw) vw.textContent = w.toFixed(2);
+          var vw = document.getElementById('valCgiWind'); if (vw) vw.textContent = cgiWindText();
         }
         if (L.haze) {
           var b = E.beta();
