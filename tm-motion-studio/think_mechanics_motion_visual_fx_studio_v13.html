@@ -12414,17 +12414,18 @@
     //       by PX_PER_MS (ASSUMED: 34.8 m/s, the studio's full-scale wind, maps to 220 px/s, the runtime's full-wind value).
     (function () {
       var RT_W = 1000, RT_H = 605, GROUND_RT = 520, PX_PER_MS = 6.3;
+      // BASE LOOK (agreed 10 Dec 2026): at the 100% slider settings the fire draws at the look chosen in the screenshot (flame 250%, light 194%).
+      var FLAME_BASE = 2.5, LIGHT_BASE = 1.94;
       var panel = document.getElementById('behaviourRack');
       panel.innerHTML = '<div style="font-weight:700;color:#38bdf8;margin-bottom:6px">Behaviour: Fire (SAMPLE data)</div>' +
         '<label style="display:block;margin-bottom:6px">Fire <select id="afFireType" style="width:100%;background:#111827;color:#c4ccd4;border:1px solid #2c3238;border-radius:6px;padding:3px"><option value="element.fire">Test fire (burns out in about 25 s)</option><option value="element.campfire">Campfire pit 0.5 m, 5 kg (grows for about 3 min, out at about 28 min; assumed values)</option></select></label>' +
         '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="afFireOn"> Run fire script</label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afWind" checked> Studio wind drives the fire</label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afLoop"> Loop: restart after burn-out (for testing)</label>' +
-        '<label style="display:block;margin-top:6px">Flame size <span id="afFireSizeO">250%</span><input type="range" id="afFireSize" min="50" max="250" value="250" style="width:100%"></label>' +
+        '<label style="display:block;margin-top:6px">Flame size <span id="afFireSizeO">100%</span><input type="range" id="afFireSize" min="50" max="250" value="100" style="width:100%"></label>' +
         '<label style="display:block;margin-top:6px">Source position (across) <span id="afSrcXO">809</span><input type="range" id="afSrcX" min="0" max="1000" value="809" style="width:100%"></label>' +
-        '<label style="display:block;margin-top:6px">Source height above ground <span id="afSrcHO">177</span> units<input type="range" id="afSrcH" min="0" max="200" value="177" style="width:100%"></label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="afLight" checked> Fire lights the stage</label>' +
-        '<label style="display:block;margin-top:4px">Light strength <span id="afLightO">194%</span><input type="range" id="afLightS" min="0" max="200" value="194" style="width:100%"></label>' +
+        '<label style="display:block;margin-top:4px">Light strength <span id="afLightO">100%</span><input type="range" id="afLightS" min="0" max="200" value="100" style="width:100%"></label>' +
         '<button id="afExport" style="margin-top:8px;width:100%">Export fire log (CSV)</button>' +
         '<div id="afFireStatus" style="margin-top:6px;color:#91a8b3">off</div>';
       var $a = function (id) { return document.getElementById(id); };
@@ -12455,7 +12456,7 @@
         if (!fire) return;
         fire.flameScale = (+$a('afFireSize').value) / 100;
         fire.src.x = +$a('afSrcX').value;
-        fire.src.y = GROUND_RT - (+$a('afSrcH').value);
+        fire.src.y = GROUND_RT - 8;   // the fire stands on the ground; height is not a control
       }
       // Advances the fire in fixed 1/60 s steps from the frame clock. Returns steps taken.
       function stepTo(ts) {
@@ -12479,7 +12480,7 @@
         if ($a('afLight').checked && fire.heatNow > 0) {
           // light = the runtime's own heat output (fire.heatNow, 0..1) turned into a warm glow at the source.
           // Radius and colour are ARTISTIC; the glow follows the heat, so it dims as the fuel burns out.
-          var h = Math.max(0, Math.min(1, fire.heatNow)) * (+$a('afLightS').value) / 100;
+          var h = Math.max(0, Math.min(1, fire.heatNow)) * (+$a('afLightS').value) / 100 * LIGHT_BASE;
           var sx = ox + fire.src.x * k, sy = oy + fire.src.y * k, R = (90 + 240 * h) * k;
           ctx.save(); ctx.globalCompositeOperation = 'screen';
           var g = ctx.createRadialGradient(sx, sy, 0, sx, sy, R);
@@ -12490,7 +12491,7 @@
           ctx.restore();
         }
         ctx.save(); ctx.globalCompositeOperation = 'source-over';   // was 'lighter': additive blend saturated to white
-        var fsc = fire.flameScale || 1, fx0 = fire.src.x, fy0 = fire.src.y;   // RENDER ONLY: the size control scales the drawing about the source
+        var fsc = (fire.flameScale || 1) * FLAME_BASE, fx0 = fire.src.x, fy0 = fire.src.y;   // RENDER ONLY: the size control scales the drawing about the source
         for (var i = 0; i < fire.p.length; i++) {
           var q = fire.p[i], t = Math.max(0, Math.min(1, q.th)), x = ox + (fx0 + (q.x - fx0) * fsc) * k, y = oy + (fy0 + (q.y - fy0) * fsc) * k;
           var r = (q.kind === 'flame' ? q.size * 1.5 : q.size * 0.9) * k * fsc;
@@ -12503,6 +12504,19 @@
         ctx.restore();
       }
 
+      // Place the fire with the mouse: drag across the Behaviour stage. Height stays on the ground.
+      (function () {
+        var cv = document.getElementById('behaviourFire');
+        var place = function (e) {
+          var r = cv.getBoundingClientRect(), px = (e.clientX - r.left) * cv.width / r.width;
+          var k = Math.min(cv.width / RT_W, cv.height / RT_H), ox = (cv.width - RT_W * k) / 2;
+          $a('afSrcX').value = Math.round(Math.max(0, Math.min(RT_W, (px - ox) / k)));
+          $a('afSrcX').dispatchEvent(new Event('input'));
+        };
+        cv.style.cursor = 'ew-resize';
+        cv.addEventListener('pointerdown', function (e) { place(e); cv.setPointerCapture(e.pointerId); });
+        cv.addEventListener('pointermove', function (e) { if (e.buttons & 1) place(e); });
+      })();
       $a('afFireOn').addEventListener('change', function (e) {
         on = e.target.checked; if (on && !world) build(); acc = 0; lastTs = null; cycles = 0; outSince = 0;
         $a('afFireStatus').textContent = on ? 'running' : 'off';
@@ -12510,7 +12524,6 @@
       $a('afFireSize').addEventListener('input', function (e) { $a('afFireSizeO').textContent = e.target.value + '%'; });
       $a('afFireType').addEventListener('change', function () { world = null; fire = null; if (on) build(); cycles = 0; outSince = 0; renderScript(); $a('afFireStatus').textContent = on ? 'running' : 'off'; });
       $a('afSrcX').addEventListener('input', function (e) { $a('afSrcXO').textContent = e.target.value; });
-      $a('afSrcH').addEventListener('input', function (e) { $a('afSrcHO').textContent = e.target.value; });
       $a('afLightS').addEventListener('input', function (e) { $a('afLightO').textContent = e.target.value + '%'; });
       // Save through the viewer's downloads capability (a plain download link does nothing in the artifact viewer).
       async function saveCsv(text, n) {
