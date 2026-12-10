@@ -241,6 +241,23 @@ function paint(w, name, x, y, amt, radius, add = false) {
     G[k] = add ? Math.min(1, G[k] + v) : Math.max(G[k], v);
   }
 }
+// Named fire constants. Every value here was a literal in the step code. Values are unchanged.
+// Labels: ASSUMED = working value with no verified source; ARTISTIC = chosen for the look.
+const FIRE_CONST = {
+  humidityThreshold: .55,   // ASSUMED: ambient RH where damping starts
+  humiditySpan: .6,         // ASSUMED: RH range over which damping rises to full
+  windBurnFactor: .3,       // ASSUMED: extra burn per unit of normalised wind
+  smoulderFuel: .25,        // ASSUMED: fuel fraction below which the fire smoulders
+  outFuel: .02,             // ASSUMED: fuel fraction below which the fire is out
+  smoulderLive: .35,        // ASSUMED: share of heat still given off while smouldering
+  smokePerYield: .03,       // ASSUMED: converts smokeYield to a paint value (unit undefined; see Register P21)
+  buoyancyScale: .35,       // ASSUMED: share of buoyancy applied to flame parcels (see Register P10)
+  emberCoolGround: 2.5,     // ASSUMED: ember cooling time on the ground, as a multiple of emberLife
+  emberCoolAir: .8,         // ASSUMED: ember cooling time in air, as a multiple of emberLife
+  emberSizeMin: 1.6,        // ARTISTIC: smallest ember drawn (px)
+  emberSizeRange: 2,        // ARTISTIC: extra random ember size (px)
+  emberPaintRadius: 14,     // ARTISTIC: radius of the heat an ember gives (sim px)
+};
 class FireEngine {
   constructor(script, world, rng) {
     this.script = script; this.world = world; this.rng = rng; this.base = tendencyBase(script); this.mix = 1;
@@ -255,20 +272,20 @@ class FireEngine {
   step(dt) {
     const T = this.base, w = this.world, R = this.rng, src = this.src, mix = this.mix ?? 1, hasR = (this.script.reactions || []).length > 0;
     const [wu, wv] = w.wind(src.x, src.y - 8), wind = clamp(Math.hypot(wu, wv) / 220), RH = w.relHumidity(src.x, src.y);
-    this.damp = clamp((RH - .55) / .6) * T.humidityDamp;
+    this.damp = clamp((RH - FIRE_CONST.humidityThreshold) / FIRE_CONST.humiditySpan) * T.humidityDamp;
     const sense = n => n === 'humidity' ? RH : n === 'wind' ? wind : senseAt(w, src.x, src.y, n);
     const eff = k => hasR ? applyReactions(this.script, T, k, sense) : T[k];
     // 1. burn: fuel is used up faster in wind, and only when it has any left
-    if (this.fuel > 0) this.fuel = Math.max(0, this.fuel - T.burnRate * mix * (1 + wind * .3) * dt);
-    this.stage = this.fuel <= .02 ? 'out' : this.fuel < .25 ? 'smoulder' : 'flame';
-    const live = this.stage === 'flame' ? 1 : this.stage === 'smoulder' ? .35 : 0;
+    if (this.fuel > 0) this.fuel = Math.max(0, this.fuel - T.burnRate * mix * (1 + wind * FIRE_CONST.windBurnFactor) * dt);
+    this.stage = this.fuel <= FIRE_CONST.outFuel ? 'out' : this.fuel < FIRE_CONST.smoulderFuel ? 'smoulder' : 'flame';
+    const live = this.stage === 'flame' ? 1 : this.stage === 'smoulder' ? FIRE_CONST.smoulderLive : 0;
     const heat = clamp(live * this.fuel * eff('heatOutput') * (1 - this.damp) * mix, 0, 1);
     this.heatNow = heat;
     // 2. heat and smoke go into the shared fields
     this.clock += dt;
     const fs = 1 + eff('flickerDepth') * Math.sin(2 * Math.PI * eff('flickerHz') * this.clock);   // flicker: deterministic pulse of the flame height. The visual flame-size control (this.flameScale) is render-only and does not enter the physics.
     if (heat > .01) paint(w, 'heat', src.x, src.y - 4, heat, eff('heatRadius') * fs);
-    if (live > 0) paint(w, 'smoke', src.x, src.y - 12, .03 * eff('smokeYield') * live * mix, eff('heatRadius') * .8, true);
+    if (live > 0) paint(w, 'smoke', src.x, src.y - 12, FIRE_CONST.smokePerYield * eff('smokeYield') * live * mix, eff('heatRadius') * .8, true);
     // 3. flames: hot parcels that rise, lean with the wind and die young
     this.acc += heat * eff('flameRate') * dt;
     while (this.acc >= 1 && this.p.length < 900) {
@@ -280,7 +297,7 @@ class FireEngine {
     this.emberAcc += heat * eff('emberRate') * dt;
     while (this.emberAcc >= 1) {
       this.emberAcc--;
-      this.p.push({ kind: 'ember', x: src.x + (R() - .5) * 24, y: src.y - 18, vx: (R() - .5) * 30 + wu * .35, vy: -(40 + R() * 60), th: 1, age: 0, life: eff('emberLife') * (.6 + R() * .8), size: 1.6 + R() * 2 });
+      this.p.push({ kind: 'ember', x: src.x + (R() - .5) * 24, y: src.y - 18, vx: (R() - .5) * 30 + wu * .35, vy: -(40 + R() * 60), th: 1, age: 0, life: eff('emberLife') * (.6 + R() * .8), size: FIRE_CONST.emberSizeMin + R() * FIRE_CONST.emberSizeRange });
     }
     if (this.emberAcc > 3) this.emberAcc = 3;
     // 5. move and cool every parcel
@@ -288,13 +305,13 @@ class FireEngine {
       const q = this.p[n]; q.age += dt;
       if (q.age > q.life || q.y < -40 || q.x < -60 || q.x > W + 60) { this.p.splice(n, 1); continue; }
       const [fu, fv] = w.wind(q.x, q.y), flame = q.kind === 'flame', onGround = q.y >= GROUND - 4;
-      if (flame) { q.vx += (fu * eff('windLean') * 1.1 - q.vx) * dt / .12 + (R() - .5) * eff('flicker') * dt; q.vy -= eff('buoyancy') * dt * .35; }
+      if (flame) { q.vx += (fu * eff('windLean') * 1.1 - q.vx) * dt / .12 + (R() - .5) * eff('flicker') * dt; q.vy -= eff('buoyancy') * dt * FIRE_CONST.buoyancyScale; }
       else { q.vx += (fu * .6 - q.vx) * dt / 1.6; q.vy += (fv * .4 - q.vy) * dt / 1.6 + 25 * dt; }
       q.x += q.vx * dt; q.y += q.vy * dt;
-      const tau = flame ? .3 : onGround ? eff('emberLife') * 2.5 : eff('emberLife') * .8;
+      const tau = flame ? .3 : onGround ? eff('emberLife') * FIRE_CONST.emberCoolGround : eff('emberLife') * FIRE_CONST.emberCoolAir;
       q.th *= Math.exp(-dt / tau);
       if (q.y > GROUND - 3) { q.y = GROUND - 3; q.vy = 0; q.vx *= Math.exp(-dt * 4); }
-      if (!flame && q.th > .12) paint(w, 'heat', q.x, q.y, eff('emberHeat') * q.th, 14, true);
+      if (!flame && q.th > .12) paint(w, 'heat', q.x, q.y, eff('emberHeat') * q.th, FIRE_CONST.emberPaintRadius, true);
     }
     if (this.p.length > 900) this.p.splice(0, this.p.length - 900);
   }
