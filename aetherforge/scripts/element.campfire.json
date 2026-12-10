@@ -211,9 +211,10 @@
       "label": "assumed"
     },
     "flickerHz": {
-      "value": 5.0,
-      "label": "sample",
-      "note": "SAMPLE ESTIMATE, NOT MEASURED. From the scaling law f = 0.48*sqrt(g/d) at a 0.1 m diameter (4.75 Hz), rounded to 5.0. Replace with a measured value."
+      "value": 2.13,
+      "unit": "Hz",
+      "label": "calculated",
+      "note": "f = 0.48 * sqrt(g / D) with g = 9.81 m/s2 and D = 0.5 m (the agreed fuel bed): 2.13 Hz (Register V013). The law was fitted on pool fires and gas burners 0.2 to 0.4 m; a 0.5 m wood fire is an extrapolation. Replace with a measured flicker of a 0.5 m wood fire."
     },
     "flickerDepth": {
       "value": 0.2,
