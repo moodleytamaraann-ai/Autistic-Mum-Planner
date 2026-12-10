@@ -2095,7 +2095,7 @@
     particles: ["meanHeight", "meanX", "count"],
     volume: ["total", "lowFraction", "nearFraction"],
     object: ["airborne", "meanHeight", "meanX", "burnt"],
-    fire: ["fuel", "flameHeight", "embers", "leanX", "flameLengthM", "flameRenderPx", "flameTipPx", "flameTipRatio"],
+    fire: ["fuel", "flameHeight", "embers", "leanX", "flameLengthM", "flameRenderPx", "flameTipPx", "flameTipRatio", "heatReleaseKW", "massLossRateNow", "heskestadValid"],
     creature: ["everChose", "chosenNow", "finalDistanceTo"],
     force: ["windAt", "wakeRatio"]
   };
@@ -2210,7 +2210,7 @@
     (s.tests || []).forEach((t, i) => {
       const n = `Test ${i + 1}${t && t.name ? ' "' + t.name + '"' : ""}`;
       if (!t.name) E(`${n}: needs a "name".`);
-      if (!isNum(t.seconds) || t.seconds <= 0 || t.seconds > 120) E(`${n}: "seconds" must be between 0 and 120.`);
+      if (!isNum(t.seconds) || t.seconds <= 0 || t.seconds > 3600) E(`${n}: "seconds" must be between 0 and 3600 (one hour; physical fires need minutes).`);
       const [metric] = String(t.measure || "").split(":");
       if (!METRICS[s.type].includes(metric)) E(`${n}: "measure" must be one of: ${METRICS[s.type].join(", ")} (some take ":argument").`);
       const ex = t.expect || {};
@@ -2970,6 +2970,23 @@
     emberPaintRadius: 14
     // ARTISTIC: radius of the heat an ember gives (sim px)
   };
+  var curveAt = (c, f) => {
+    if (f <= c[0][0]) return c[0][1];
+    for (let i = 1; i < c.length; i++) if (f <= c[i][0]) {
+      const [f0, s0] = c[i - 1], [f1, s1] = c[i];
+      return s0 + (s1 - s0) * (f - f0) / (f1 - f0);
+    }
+    return c[c.length - 1][1];
+  };
+  var curveTimeFactor = (c, a, b) => {
+    const n = 2e3;
+    let h = 0;
+    for (let i = 0; i < n; i++) {
+      const f = a + (b - a) * (i + 0.5) / n;
+      h += (b - a) / n / Math.max(curveAt(c, f), 1e-3);
+    }
+    return h;
+  };
   var FireEngine = class {
     constructor(script, world, rng) {
       this.script = script;
@@ -2989,6 +3006,13 @@
       this.launchGain = null;
       this.tipEma = null;
       this.fuelMass = s.fuelMass ?? null;
+      this.burnCurve = Array.isArray(s.burnCurve) && s.burnCurve.length > 1 ? s.burnCurve : null;
+      this.ignitionFraction = s.ignitionFraction ?? 5e-3;
+      this.curveH = this.burnCurve ? curveTimeFactor(this.burnCurve, this.ignitionFraction, 1 - FIRE_CONST.outFuel) : null;
+      this.massLossNow = 0;
+      this.Qkw = 0;
+      this.Qpeak = 0;
+      this.heskestadValid = false;
       this.heatNow = 0;
       this.damp = 0;
       this.p = [];
@@ -3007,16 +3031,24 @@
       const eff = (k) => hasR ? applyReactions(this.script, T2, k, sense) : T2[k];
       if (this.fuel > 0) {
         const windUse = 1 + wind * FIRE_CONST.windBurnFactor;
-        this.fuel = this.fuelMass ? Math.max(0, this.fuel - T2.massLossRate * mix * windUse * dt / this.fuelMass) : Math.max(0, this.fuel - T2.burnRate * mix * windUse * dt);
+        if (this.fuelMass && this.burnCurve) {
+          const peak = T2.massLossRate * this.curveH, burned = Math.max(1 - this.fuel, this.ignitionFraction);
+          this.massLossNow = peak * curveAt(this.burnCurve, burned) * mix * windUse * (1 - this.damp);
+          this.fuel = Math.max(0, this.fuel - this.massLossNow * dt / this.fuelMass);
+          this.Qpeak = peak * (this.heatOfCombustion || 0);
+        } else this.fuel = this.fuelMass ? Math.max(0, this.fuel - T2.massLossRate * mix * windUse * dt / this.fuelMass) : Math.max(0, this.fuel - T2.burnRate * mix * windUse * dt);
       }
       this.stage = this.fuel <= FIRE_CONST.outFuel ? "out" : this.fuel < FIRE_CONST.smoulderFuel ? "smoulder" : "flame";
       const live = this.stage === "flame" ? 1 : this.stage === "smoulder" ? FIRE_CONST.smoulderLive : 0;
       if (this.fuelMass && this.diameter && this.heatOfCombustion) {
-        const Qkw = live * mix * (1 - this.damp) * T2.massLossRate * this.heatOfCombustion;
-        this.flameLengthM = Qkw > 0 ? Math.max(0, 0.235 * Math.pow(Qkw, 0.4) - 1.02 * this.diameter) : 0;
+        const Qkw = this.burnCurve ? this.fuel > 0 ? this.massLossNow * this.heatOfCombustion : 0 : live * mix * (1 - this.damp) * T2.massLossRate * this.heatOfCombustion;
+        this.Qkw = Qkw;
+        const Qstar = Qkw / (1.204 * 1.005 * 293 * Math.sqrt(9.81) * Math.pow(this.diameter, 2.5));
+        this.heskestadValid = Qstar > 0.12 && Qstar < 12e3;
+        this.flameLengthM = this.heskestadValid ? Math.max(0, 0.235 * Math.pow(Qkw, 0.4) - 1.02 * this.diameter) : 0;
         this.flameRenderPx = this.pxPerMetre ? this.flameLengthM * this.pxPerMetre : 0;
       }
-      const heat = clamp(live * (this.fuelMass ? 1 : this.fuel) * eff("heatIntensity") * (1 - this.damp) * mix, 0, 1);
+      const heat = this.burnCurve && this.Qpeak > 0 ? clamp(this.Qkw / this.Qpeak, 0, 1) : clamp(live * (this.fuelMass ? 1 : this.fuel) * eff("heatIntensity") * (1 - this.damp) * mix, 0, 1);
       this.heatNow = heat;
       this.clock += dt;
       const fs = 1 + eff("flickerDepth") * Math.sin(2 * Math.PI * eff("flickerHz") * this.clock);
@@ -3025,7 +3057,7 @@
       this.acc += heat * eff("flameParcelRate") * dt;
       while (this.acc >= 1 && this.p.length < 900) {
         if (this.flameRenderPx > 0 && this.launchGain === null) this.launchGain = this.flameRenderPx;
-        const launch = this.flameRenderPx > 0 && this.launchGain !== null ? this.launchGain : eff("flameLaunchScale");
+        const launch = this.launchGain !== null ? this.launchGain : eff("flameLaunchScale");
         this.acc--;
         const H2 = launch * (0.3 + 0.7 * heat) * fs, sp = H2 * (1.1 + R() * 0.7);
         this.p.push({ kind: "flame", x: src.x + (R() - 0.5) * 16, y: src.y - 2, vx: (R() - 0.5) * 14, vy: -sp, th: clamp(heat * (0.75 + R() * 0.25)), age: 0, life: 0.35 + H2 / 120 * (0.7 + R() * 0.5), size: 5 + H2 * 0.11 * (0.6 + R() * 0.6) });
@@ -3090,6 +3122,9 @@
       if (name === "flameLengthM") return this.flameLengthM;
       if (name === "flameRenderPx") return this.flameRenderPx;
       if (name === "flameTipPx") return this.tipEma ?? 0;
+      if (name === "heatReleaseKW") return this.Qkw;
+      if (name === "massLossRateNow") return this.massLossNow;
+      if (name === "heskestadValid") return this.heskestadValid ? 1 : 0;
       if (name === "flameTipRatio") return this.flameRenderPx > 0 && this.tipEma !== null ? this.tipEma / this.flameRenderPx : 0;
       if (name === "flameHeight") return fl.length ? fl.reduce((a, q) => a + (this.src.y - q.y), 0) / fl.length : 0;
       if (name === "embers") return this.p.filter((q) => q.kind === "ember").length;
@@ -3908,12 +3943,12 @@
       "schema": "aetherforge.script",
       "version": "1.0",
       "id": "element.campfire",
-      "name": "Campfire (wood, 0.5 m, 5 kg)",
+      "name": "Campfire (contained fire pit, 0.5 m, 5 kg)",
       "revision": 1,
       "status": "draft",
       "type": "fire",
       "defaultOn": false,
-      "description": "A wood campfire of about 0.5 m, with 5 kg of dry pine. First entity to be validated physically. Mass loss 0.003 kg/s is ASSUMED (midpoint of an unverified chat range of 2 to 4.9 g/s). Fuel mass 5 kg is ASSUMED. Flames, embers and smoke use the same settings as element.fire until each is validated. Flame length: Heskestad, using diameter 0.5 m (ASSUMED) and heat of combustion 15.6 MJ/kg (NIST crib value, not a campfire value). Render scale 50 px per metre is ASSUMED until set from the Studio camera. The visible flame tip is steered to follow the physical flame length; the tip is the 95th-percentile flame height averaged over 1 s (ASSUMED mapping to the Heskestad mean height).",
+      "description": "A contained fire pit with a 0.5 m circular fuel bed (project decision, 10 Dec 2026) and 5 kg of dry pine. First entity to be validated physically. Burn SHAPE: measured NIST FEWC109 wood crib (heat release against fraction burned; docs/data/fewc109_burn_curve.json). A crib, not a campfire. Average mass loss 0.003 kg/s and fuel mass 5 kg are ASSUMED; the peak rate follows from the curve. Heat of combustion 15.6 MJ/kg is the FEWC109 crib value. Flame length: Heskestad, only inside its stated range (0.12 < Q* < 1.2e4). Visible flame tip steered to follow it (tip = 95th-percentile flame height over 1 s; ASSUMED mapping). Render scale 50 simulation units per metre is ASSUMED. Flames, embers and smoke otherwise use the test fire settings until each is validated.",
       "author": "AetherForge",
       "created": "2026-12-09",
       "setup": {
@@ -3922,7 +3957,122 @@
         "fuelMass": 5,
         "diameter": 0.5,
         "heatOfCombustion": 15600,
-        "pxPerMetre": 50
+        "pxPerMetre": 50,
+        "burnCurve": [
+          [
+            0,
+            1e-3
+          ],
+          [
+            5e-3,
+            0.117
+          ],
+          [
+            0.01,
+            0.24
+          ],
+          [
+            0.02,
+            0.347
+          ],
+          [
+            0.03,
+            0.425
+          ],
+          [
+            0.05,
+            0.661
+          ],
+          [
+            0.075,
+            0.872
+          ],
+          [
+            0.1,
+            0.963
+          ],
+          [
+            0.125,
+            0.996
+          ],
+          [
+            0.15,
+            0.993
+          ],
+          [
+            0.2,
+            0.938
+          ],
+          [
+            0.25,
+            0.919
+          ],
+          [
+            0.3,
+            0.86
+          ],
+          [
+            0.35,
+            0.843
+          ],
+          [
+            0.4,
+            0.837
+          ],
+          [
+            0.45,
+            0.849
+          ],
+          [
+            0.5,
+            0.856
+          ],
+          [
+            0.55,
+            0.831
+          ],
+          [
+            0.6,
+            0.806
+          ],
+          [
+            0.65,
+            0.781
+          ],
+          [
+            0.7,
+            0.735
+          ],
+          [
+            0.75,
+            0.702
+          ],
+          [
+            0.8,
+            0.646
+          ],
+          [
+            0.85,
+            0.54
+          ],
+          [
+            0.9,
+            0.35
+          ],
+          [
+            0.95,
+            0.209
+          ],
+          [
+            0.98,
+            0.144
+          ],
+          [
+            1,
+            0.112
+          ]
+        ],
+        "ignitionFraction": 5e-3
       },
       "senses": [
         "wind",
@@ -3966,9 +4116,9 @@
           "note": "how far the wind bends the flames"
         },
         "humidityDamp": {
-          "value": 0.7,
+          "value": 0,
           "label": "assumed",
-          "note": "how much damp air reduces the heat and the flame size"
+          "note": "QUARANTINED (10 Dec 2026): ambient-humidity damping is switched off for the campfire. It is not a physical model; replace with fuel moisture (K24)."
         },
         "emberRate": {
           "value": 2.5,
@@ -4015,94 +4165,13 @@
           "value": 3e-3,
           "unit": "kg/s",
           "label": "assumed",
-          "note": "ASSUMED: midpoint of 2 to 4.9 g/s from an unverified source range (Register P01). Replace with a measured value."
+          "note": "ASSUMED AVERAGE mass loss over the burn (midpoint of an unverified 2 to 4.9 g/s range). With a burn curve, the peak rate = average \xD7 curve time factor."
         }
       },
-      "reactions": [
-        {
-          "when": {
-            "sense": "humidity",
-            "above": 0.85
-          },
-          "change": {
-            "tendency": "flameLaunchScale",
-            "times": 0.7
-          },
-          "label": "assumed",
-          "note": "damp air shortens flames"
-        }
-      ],
+      "reactions": [],
       "tests": [
         {
-          "name": "flames rise in still air to at least 70% of the physical flame length within 4 s",
-          "seconds": 4,
-          "setup": {
-            "wind": 0,
-            "gust": 0,
-            "spread": 8,
-            "sun": 0.2
-          },
-          "measure": "flameTipPx",
-          "expect": {
-            "op": ">",
-            "value": 20
-          },
-          "note": "Target tip is 29.2 sim units (0.584 m at 50 per metre). The test-fire threshold (mean height > 12) does not apply to the campfire."
-        },
-        {
-          "name": "flames are shorter in damp air",
-          "seconds": 4,
-          "setup": {
-            "wind": 0,
-            "gust": 0,
-            "spread": 12,
-            "sun": 0.2
-          },
-          "measure": "flameHeight",
-          "expect": {
-            "op": ">"
-          },
-          "compare": {
-            "setup": {
-              "wind": 0,
-              "gust": 0,
-              "spread": 1.5,
-              "sun": 0.2
-            }
-          }
-        },
-        {
-          "name": "flames lean downwind",
-          "seconds": 4,
-          "setup": {
-            "wind": 0.6,
-            "gust": 0,
-            "spread": 8,
-            "sun": 0.2
-          },
-          "measure": "leanX",
-          "expect": {
-            "op": ">",
-            "value": 6
-          }
-        },
-        {
-          "name": "throws embers",
-          "seconds": 6,
-          "setup": {
-            "wind": 0.3,
-            "gust": 0,
-            "spread": 8,
-            "sun": 0.2
-          },
-          "measure": "embers",
-          "expect": {
-            "op": ">=",
-            "value": 3
-          }
-        },
-        {
-          "name": "still burning after 40 s (mass model)",
+          "name": "still burning after 40 s",
           "seconds": 40,
           "setup": {
             "wind": 0,
@@ -4117,8 +4186,38 @@
           }
         },
         {
-          "name": "visible flame tip is not below 85% of the physical flame length",
-          "seconds": 120,
+          "name": "grows: heat release reaches at least 50 kW by 7 min",
+          "seconds": 420,
+          "setup": {
+            "wind": 0,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2
+          },
+          "measure": "heatReleaseKW",
+          "expect": {
+            "op": ">",
+            "value": 50
+          }
+        },
+        {
+          "name": "flame length is inside the Heskestad range at 10 min",
+          "seconds": 600,
+          "setup": {
+            "wind": 0,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2
+          },
+          "measure": "heskestadValid",
+          "expect": {
+            "op": ">=",
+            "value": 1
+          }
+        },
+        {
+          "name": "visible flame tip is not below 85% of the physical flame length at 10 min",
+          "seconds": 600,
           "setup": {
             "wind": 0,
             "gust": 0,
@@ -4132,8 +4231,8 @@
           }
         },
         {
-          "name": "visible flame tip is not above 115% of the physical flame length",
-          "seconds": 120,
+          "name": "visible flame tip is not above 115% of the physical flame length at 10 min",
+          "seconds": 600,
           "setup": {
             "wind": 0,
             "gust": 0,
@@ -4144,6 +4243,51 @@
           "expect": {
             "op": "<",
             "value": 1.15
+          }
+        },
+        {
+          "name": "flames lean downwind",
+          "seconds": 600,
+          "setup": {
+            "wind": 0.6,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2
+          },
+          "measure": "leanX",
+          "expect": {
+            "op": ">",
+            "value": 6
+          }
+        },
+        {
+          "name": "throws embers",
+          "seconds": 600,
+          "setup": {
+            "wind": 0.3,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2
+          },
+          "measure": "embers",
+          "expect": {
+            "op": ">=",
+            "value": 3
+          }
+        },
+        {
+          "name": "burns out by 30 min (average 3 g/s over 5 kg)",
+          "seconds": 1800,
+          "setup": {
+            "wind": 0,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2
+          },
+          "measure": "fuel",
+          "expect": {
+            "op": "<",
+            "value": 0.05
           }
         }
       ]
@@ -12272,7 +12416,7 @@
       var RT_W = 1000, RT_H = 605, GROUND_RT = 520, PX_PER_MS = 6.3;
       var panel = document.getElementById('behaviourRack');
       panel.innerHTML = '<div style="font-weight:700;color:#38bdf8;margin-bottom:6px">Behaviour: Fire (SAMPLE data)</div>' +
-        '<label style="display:block;margin-bottom:6px">Fire <select id="afFireType" style="width:100%;background:#111827;color:#c4ccd4;border:1px solid #2c3238;border-radius:6px;padding:3px"><option value="element.fire">Test fire (burns out in about 25 s)</option><option value="element.campfire">Campfire 0.5 m, 5 kg (about 28 min; assumed values)</option></select></label>' +
+        '<label style="display:block;margin-bottom:6px">Fire <select id="afFireType" style="width:100%;background:#111827;color:#c4ccd4;border:1px solid #2c3238;border-radius:6px;padding:3px"><option value="element.fire">Test fire (burns out in about 25 s)</option><option value="element.campfire">Campfire pit 0.5 m, 5 kg (grows for about 3 min, out at about 28 min; assumed values)</option></select></label>' +
         '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="afFireOn"> Run fire script</label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afWind" checked> Studio wind drives the fire</label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afLoop"> Loop: restart after burn-out (for testing)</label>' +
@@ -12400,7 +12544,7 @@
           if (cv.id === 'behaviourFire') cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
           draw(cv);
           if (++frames % 15 === 0 && Date.now() >= msgUntil) $a('afFireStatus').textContent =
-            (cycles ? 'cycle ' + (cycles + 1) + ' · ' : '') + (fire.flameRenderPx > 0 ? 'flame length ' + fire.flameLengthM.toFixed(2) + ' m · tip/length ' + (fire.tipEma ? (fire.tipEma / fire.flameRenderPx).toFixed(2) : '–') + ' · ' + fire.stage + ' · ' : '') + 'parcels ' + fire.p.length + ' · fuel ' + fire.fuel.toFixed(2) + ' · wind ' + windU().toFixed(0) + ' px/s · flicker ' + fire.base.flickerHz + ' Hz (sample)';
+            (cycles ? 'cycle ' + (cycles + 1) + ' · ' : '') + (fire.burnCurve ? 'heat ' + fire.Qkw.toFixed(0) + ' kW · ' + (fire.heskestadValid ? 'flame length ' + fire.flameLengthM.toFixed(2) + ' m · tip/length ' + (fire.tipEma ? (fire.tipEma / fire.flameRenderPx).toFixed(2) : '–') : 'outside flame-length range') + ' · ' + fire.stage + ' · ' : '') + 'parcels ' + fire.p.length + ' · fuel ' + fire.fuel.toFixed(2) + ' · wind ' + windU().toFixed(0) + ' px/s · flicker ' + fire.base.flickerHz + ' Hz (sample)';
         } catch (err) { $a('afFireStatus').textContent = 'error: ' + err.message; }
       };
 
