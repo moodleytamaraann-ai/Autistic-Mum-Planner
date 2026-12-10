@@ -2095,7 +2095,7 @@
     particles: ["meanHeight", "meanX", "count"],
     volume: ["total", "lowFraction", "nearFraction"],
     object: ["airborne", "meanHeight", "meanX", "burnt"],
-    fire: ["fuel", "flameHeight", "embers", "leanX"],
+    fire: ["fuel", "flameHeight", "embers", "leanX", "flameLengthM", "flameRenderPx", "flameTipPx", "flameTipRatio"],
     creature: ["everChose", "chosenNow", "finalDistanceTo"],
     force: ["windAt", "wakeRatio"]
   };
@@ -2981,6 +2981,13 @@
       this.src = { ...pointOf(world, s.at || "smokeSource") };
       this.fuel = clamp(s.fuel ?? 1, 0, 1);
       this.stage = this.fuel > 0.02 ? "flame" : "out";
+      this.diameter = s.diameter ?? null;
+      this.heatOfCombustion = s.heatOfCombustion ?? null;
+      this.pxPerMetre = s.pxPerMetre ?? null;
+      this.flameLengthM = 0;
+      this.flameRenderPx = 0;
+      this.launchGain = null;
+      this.tipEma = null;
       this.fuelMass = s.fuelMass ?? null;
       this.heatNow = 0;
       this.damp = 0;
@@ -3004,7 +3011,12 @@
       }
       this.stage = this.fuel <= FIRE_CONST.outFuel ? "out" : this.fuel < FIRE_CONST.smoulderFuel ? "smoulder" : "flame";
       const live = this.stage === "flame" ? 1 : this.stage === "smoulder" ? FIRE_CONST.smoulderLive : 0;
-      const heat = clamp(live * this.fuel * eff("heatIntensity") * (1 - this.damp) * mix, 0, 1);
+      if (this.fuelMass && this.diameter && this.heatOfCombustion) {
+        const Qkw = live * mix * (1 - this.damp) * T2.massLossRate * this.heatOfCombustion;
+        this.flameLengthM = Qkw > 0 ? Math.max(0, 0.235 * Math.pow(Qkw, 0.4) - 1.02 * this.diameter) : 0;
+        this.flameRenderPx = this.pxPerMetre ? this.flameLengthM * this.pxPerMetre : 0;
+      }
+      const heat = clamp(live * (this.fuelMass ? 1 : this.fuel) * eff("heatIntensity") * (1 - this.damp) * mix, 0, 1);
       this.heatNow = heat;
       this.clock += dt;
       const fs = 1 + eff("flickerDepth") * Math.sin(2 * Math.PI * eff("flickerHz") * this.clock);
@@ -3012,8 +3024,10 @@
       if (live > 0) paint(w, "smoke", src.x, src.y - 12, FIRE_CONST.smokePerYield * eff("smokeYield") * live * mix, eff("heatRadius") * 0.8, true);
       this.acc += heat * eff("flameParcelRate") * dt;
       while (this.acc >= 1 && this.p.length < 900) {
+        if (this.flameRenderPx > 0 && this.launchGain === null) this.launchGain = this.flameRenderPx;
+        const launch = this.flameRenderPx > 0 && this.launchGain !== null ? this.launchGain : eff("flameLaunchScale");
         this.acc--;
-        const H2 = eff("flameLaunchScale") * (0.3 + 0.7 * heat) * fs, sp = H2 * (1.1 + R() * 0.7);
+        const H2 = launch * (0.3 + 0.7 * heat) * fs, sp = H2 * (1.1 + R() * 0.7);
         this.p.push({ kind: "flame", x: src.x + (R() - 0.5) * 16, y: src.y - 2, vx: (R() - 0.5) * 14, vy: -sp, th: clamp(heat * (0.75 + R() * 0.25)), age: 0, life: 0.35 + H2 / 120 * (0.7 + R() * 0.5), size: 5 + H2 * 0.11 * (0.6 + R() * 0.6) });
       }
       if (this.acc > 3) this.acc = 3;
@@ -3049,6 +3063,14 @@
         }
         if (!flame && q.th > 0.12) paint(w, "heat", q.x, q.y, eff("emberHeat") * q.th, FIRE_CONST.emberPaintRadius, true);
       }
+      if (this.flameRenderPx > 0) {
+        const hs = [];
+        for (const q of this.p) if (q.kind === "flame") hs.push(src.y - q.y);
+        hs.sort((a, b) => a - b);
+        const tip = hs.length >= 5 ? hs[Math.min(hs.length - 1, Math.floor(hs.length * 0.95))] : hs.length ? hs[hs.length - 1] : 0;
+        this.tipEma = this.tipEma === null ? tip : this.tipEma + (tip - this.tipEma) * Math.min(1, dt / 1);
+        if (hs.length >= 5 && this.launchGain !== null) this.launchGain = clamp(this.launchGain * Math.exp(0.8 * dt * (this.flameRenderPx - this.tipEma) / this.flameRenderPx), 5, 400);
+      }
       if (this.p.length > 900) this.p.splice(0, this.p.length - 900);
     }
     publicState() {
@@ -3065,6 +3087,10 @@
     metric(name) {
       const fl = this.p.filter((q) => q.kind === "flame" && q.age > 0.05);
       if (name === "fuel") return this.fuel;
+      if (name === "flameLengthM") return this.flameLengthM;
+      if (name === "flameRenderPx") return this.flameRenderPx;
+      if (name === "flameTipPx") return this.tipEma ?? 0;
+      if (name === "flameTipRatio") return this.flameRenderPx > 0 && this.tipEma !== null ? this.tipEma / this.flameRenderPx : 0;
       if (name === "flameHeight") return fl.length ? fl.reduce((a, q) => a + (this.src.y - q.y), 0) / fl.length : 0;
       if (name === "embers") return this.p.filter((q) => q.kind === "ember").length;
       if (name === "leanX") return fl.length ? fl.reduce((a, q) => a + (q.x - this.src.x), 0) / fl.length : 0;
@@ -3887,13 +3913,16 @@
       "status": "draft",
       "type": "fire",
       "defaultOn": false,
-      "description": "A wood campfire of about 0.5 m, with 5 kg of dry pine. First entity to be validated physically. Mass loss 0.003 kg/s is ASSUMED (midpoint of an unverified chat range of 2 to 4.9 g/s). Fuel mass 5 kg is ASSUMED. Flames, embers and smoke use the same settings as element.fire until each is validated.",
+      "description": "A wood campfire of about 0.5 m, with 5 kg of dry pine. First entity to be validated physically. Mass loss 0.003 kg/s is ASSUMED (midpoint of an unverified chat range of 2 to 4.9 g/s). Fuel mass 5 kg is ASSUMED. Flames, embers and smoke use the same settings as element.fire until each is validated. Flame length: Heskestad, using diameter 0.5 m (ASSUMED) and heat of combustion 15.6 MJ/kg (NIST crib value, not a campfire value). Render scale 50 px per metre is ASSUMED until set from the Studio camera. The visible flame tip is steered to follow the physical flame length; the tip is the 95th-percentile flame height averaged over 1 s (ASSUMED mapping to the Heskestad mean height).",
       "author": "AetherForge",
       "created": "2026-12-09",
       "setup": {
         "at": "smokeSource",
         "fuel": 1,
-        "fuelMass": 5
+        "fuelMass": 5,
+        "diameter": 0.5,
+        "heatOfCombustion": 15600,
+        "pxPerMetre": 50
       },
       "senses": [
         "wind",
@@ -4005,7 +4034,7 @@
       ],
       "tests": [
         {
-          "name": "flames rise in still air",
+          "name": "flames rise in still air to at least 70% of the physical flame length within 4 s",
           "seconds": 4,
           "setup": {
             "wind": 0,
@@ -4013,11 +4042,12 @@
             "spread": 8,
             "sun": 0.2
           },
-          "measure": "flameHeight",
+          "measure": "flameTipPx",
           "expect": {
             "op": ">",
-            "value": 12
-          }
+            "value": 20
+          },
+          "note": "Target tip is 29.2 sim units (0.584 m at 50 per metre). The test-fire threshold (mean height > 12) does not apply to the campfire."
         },
         {
           "name": "flames are shorter in damp air",
@@ -4084,6 +4114,36 @@
           "expect": {
             "op": ">",
             "value": 0.9
+          }
+        },
+        {
+          "name": "visible flame tip is not below 85% of the physical flame length",
+          "seconds": 120,
+          "setup": {
+            "wind": 0,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2
+          },
+          "measure": "flameTipRatio",
+          "expect": {
+            "op": ">",
+            "value": 0.85
+          }
+        },
+        {
+          "name": "visible flame tip is not above 115% of the physical flame length",
+          "seconds": 120,
+          "setup": {
+            "wind": 0,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2
+          },
+          "measure": "flameTipRatio",
+          "expect": {
+            "op": "<",
+            "value": 1.15
           }
         }
       ]
@@ -12212,6 +12272,7 @@
       var RT_W = 1000, RT_H = 605, GROUND_RT = 520, PX_PER_MS = 6.3;
       var panel = document.getElementById('behaviourRack');
       panel.innerHTML = '<div style="font-weight:700;color:#38bdf8;margin-bottom:6px">Behaviour: Fire (SAMPLE data)</div>' +
+        '<label style="display:block;margin-bottom:6px">Fire <select id="afFireType" style="width:100%;background:#111827;color:#c4ccd4;border:1px solid #2c3238;border-radius:6px;padding:3px"><option value="element.fire">Test fire (burns out in about 25 s)</option><option value="element.campfire">Campfire 0.5 m, 5 kg (about 28 min; assumed values)</option></select></label>' +
         '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="afFireOn"> Run fire script</label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afWind" checked> Studio wind drives the fire</label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afLoop"> Loop: restart after burn-out (for testing)</label>' +
@@ -12233,11 +12294,12 @@
       }
       function build() {
         world = new AF.World({ seed: 7 });
-        world.add(AF.LIBRARY.find(function (x) { return x.id === 'element.fire'; }));
+        var fid = $a('afFireType').value;
+        world.add(AF.LIBRARY.find(function (x) { return x.id === fid; }));
         // one uniform wind, from the studio; the runtime sums wind from force instances, so this is one of them
         world.instances.push({ script: { type: 'force', id: 'host.wind' }, enabled: true, step: function () {},
           windAt: function () { return [windU(), 0]; }, publicState: function () { return {}; } });
-        fire = world.get('element.fire');
+        fire = world.get(fid);
         acc = 0; lastTs = null; rows = [];
       }
       // the fire draws on the stage the viewer can see: the Behaviour tab's own canvas, or the Parallax stage
@@ -12302,6 +12364,7 @@
         $a('afFireStatus').textContent = on ? 'running' : 'off';
       });
       $a('afFireSize').addEventListener('input', function (e) { $a('afFireSizeO').textContent = e.target.value + '%'; });
+      $a('afFireType').addEventListener('change', function () { world = null; fire = null; if (on) build(); cycles = 0; outSince = 0; renderScript(); $a('afFireStatus').textContent = on ? 'running' : 'off'; });
       $a('afSrcX').addEventListener('input', function (e) { $a('afSrcXO').textContent = e.target.value; });
       $a('afSrcH').addEventListener('input', function (e) { $a('afSrcHO').textContent = e.target.value; });
       $a('afLightS').addEventListener('input', function (e) { $a('afLightO').textContent = e.target.value + '%'; });
@@ -12337,7 +12400,7 @@
           if (cv.id === 'behaviourFire') cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
           draw(cv);
           if (++frames % 15 === 0 && Date.now() >= msgUntil) $a('afFireStatus').textContent =
-            (cycles ? 'cycle ' + (cycles + 1) + ' · ' : '') + 'parcels ' + fire.p.length + ' · fuel ' + fire.fuel.toFixed(2) + ' · wind ' + windU().toFixed(0) + ' px/s · flicker ' + fire.base.flickerHz + ' Hz (sample)';
+            (cycles ? 'cycle ' + (cycles + 1) + ' · ' : '') + (fire.flameRenderPx > 0 ? 'flame length ' + fire.flameLengthM.toFixed(2) + ' m · tip/length ' + (fire.tipEma ? (fire.tipEma / fire.flameRenderPx).toFixed(2) : '–') + ' · ' + fire.stage + ' · ' : '') + 'parcels ' + fire.p.length + ' · fuel ' + fire.fuel.toFixed(2) + ' · wind ' + windU().toFixed(0) + ' px/s · flicker ' + fire.base.flickerHz + ' Hz (sample)';
         } catch (err) { $a('afFireStatus').textContent = 'error: ' + err.message; }
       };
 
@@ -12360,7 +12423,8 @@
       // ---- the script, shown in the Behaviour tab (read from the bundled library; nothing here edits it) ----
       var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
       function renderScript() {
-        var sc = AF.LIBRARY.find(function (x) { return x.id === 'element.fire'; }), el = document.getElementById('behaviourScript');
+        var sid = ($a('afFireType') && $a('afFireType').value) || 'element.fire';
+        var sc = AF.LIBRARY.find(function (x) { return x.id === sid; }), el = document.getElementById('behaviourScript');
         if (!sc || !el) return;
         var h = '<div><b>' + esc(sc.name) + '</b> · ' + esc(sc.id) + ' · type ' + esc(sc.type) + ' · status ' + esc(sc.status) + ' · revision ' + esc(sc.revision) + ' · default ' + (sc.defaultOn === false ? 'off' : 'on') + '</div>';
         h += '<div class="text-zinc-400">' + esc(sc.description) + '</div>';
