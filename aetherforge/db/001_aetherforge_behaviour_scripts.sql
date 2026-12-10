@@ -1,4 +1,4 @@
--- AetherForge Behaviour Scripts — migration 001  (DRAFT FOR APPROVAL — NOT APPLIED)
+-- AetherForge Behaviour Scripts — migration 001  (approved by the owner and APPLIED 10 Dec 2026 as Supabase migration "aetherforge_001_behaviour_scripts"; updated for script standard 1.1 before applying)
 -- Target: Brain organisation → project "Knowledge Circulation System" (ywjxlpfmtgwrnvicdjkm)
 -- Touches ONLY schemas aetherforge and aetherforge_internal. Does not create, alter, grant on or reference-constrain anything in kcs.
 -- Links to kcs knowledge are stored as plain UUIDs (no foreign key), keeping the two systems isolated as the schema comments require.
@@ -18,14 +18,14 @@ create table aetherforge.scripts (
   owner_id          uuid not null default auth.uid() references auth.users(id) on delete cascade,
   script_key        text not null check (script_key ~ '^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$'),   -- e.g. creature.moth
   name              text not null check (length(name) between 1 and 120),
-  type              text not null check (type in ('force','particles','volume','object','creature')),
+  type              text not null check (type in ('force','particles','volume','object','creature','fire','structure')),
   status            text not null default 'draft' check (status in ('draft','reviewed','approved')),
   current_revision  integer not null default 1 check (current_revision >= 1),
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now(),
   unique (owner_id, script_key)
 );
-comment on table aetherforge.scripts is 'AetherForge behaviour scripts (aetherforge.script v1). One row per script; versions live in script_revisions.';
+comment on table aetherforge.scripts is 'AetherForge behaviour scripts (aetherforge.script 1.0 and 1.1). One row per script; versions live in script_revisions.';
 create trigger scripts_touch before update on aetherforge.scripts for each row execute function aetherforge_internal.touch_updated_at();
 
 -- ---------- script_revisions: immutable JSON documents ----------
@@ -49,12 +49,13 @@ create table aetherforge.evidence_links (
   revision_id   uuid not null references aetherforge.script_revisions(id) on delete cascade,
   owner_id      uuid not null default auth.uid() references auth.users(id) on delete cascade,
   tendency      text not null,
-  label         text not null check (label in ('source-derived','calculated','assumed','artistic')),
+  label         text not null check (label in ('source-derived','calculated','assumed','artistic','sample')),
   citation      text,
   kcs_item_id   uuid,              -- optional pointer to kcs.knowledge_items(id); deliberately NOT a foreign key
   note          text,
   created_at    timestamptz not null default now(),
-  check (label <> 'source-derived' or citation is not null or kcs_item_id is not null)
+  check (label <> 'source-derived' or citation is not null or kcs_item_id is not null),
+  check (label <> 'sample' or (citation is null and kcs_item_id is null))   -- a sample is never real data and carries no source
 );
 comment on column aetherforge.evidence_links.kcs_item_id is 'Plain reference to a kcs knowledge item. No FK so kcs is never altered or locked by AetherForge.';
 
