@@ -279,7 +279,7 @@ class FireEngine {
     if (this.fuel > 0) this.fuel = Math.max(0, this.fuel - T.burnRate * mix * (1 + wind * FIRE_CONST.windBurnFactor) * dt);
     this.stage = this.fuel <= FIRE_CONST.outFuel ? 'out' : this.fuel < FIRE_CONST.smoulderFuel ? 'smoulder' : 'flame';
     const live = this.stage === 'flame' ? 1 : this.stage === 'smoulder' ? FIRE_CONST.smoulderLive : 0;
-    const heat = clamp(live * this.fuel * eff('heatOutput') * (1 - this.damp) * mix, 0, 1);
+    const heat = clamp(live * this.fuel * eff('heatIntensity') * (1 - this.damp) * mix, 0, 1);
     this.heatNow = heat;
     // 2. heat and smoke go into the shared fields
     this.clock += dt;
@@ -287,7 +287,7 @@ class FireEngine {
     if (heat > .01) paint(w, 'heat', src.x, src.y - 4, heat, eff('heatRadius') * fs);
     if (live > 0) paint(w, 'smoke', src.x, src.y - 12, FIRE_CONST.smokePerYield * eff('smokeYield') * live * mix, eff('heatRadius') * .8, true);
     // 3. flames: hot parcels that rise, lean with the wind and die young
-    this.acc += heat * eff('flameRate') * dt;
+    this.acc += heat * eff('flameParcelRate') * dt;
     while (this.acc >= 1 && this.p.length < 900) {
       this.acc--; const H = eff('flameHeight') * (.3 + .7 * heat) * fs, sp = H * (1.1 + R() * .7);
       this.p.push({ kind: 'flame', x: src.x + (R() - .5) * 16, y: src.y - 2, vx: (R() - .5) * 14, vy: -sp, th: clamp(heat * (.75 + R() * .25)), age: 0, life: .35 + H / 120 * (.7 + R() * .5), size: 5 + H * .11 * (.6 + R() * .6) });
@@ -305,7 +305,7 @@ class FireEngine {
       const q = this.p[n]; q.age += dt;
       if (q.age > q.life || q.y < -40 || q.x < -60 || q.x > W + 60) { this.p.splice(n, 1); continue; }
       const [fu, fv] = w.wind(q.x, q.y), flame = q.kind === 'flame', onGround = q.y >= GROUND - 4;
-      if (flame) { q.vx += (fu * eff('windLean') * 1.1 - q.vx) * dt / .12 + (R() - .5) * eff('flicker') * dt; q.vy -= eff('buoyancy') * dt * FIRE_CONST.buoyancyScale; }
+      if (flame) { q.vx += (fu * eff('windLean') * 1.1 - q.vx) * dt / .12 + (R() - .5) * eff('turbulence') * dt; q.vy -= eff('buoyancy') * dt * FIRE_CONST.buoyancyScale; }
       else { q.vx += (fu * .6 - q.vx) * dt / 1.6; q.vy += (fv * .4 - q.vy) * dt / 1.6 + 25 * dt; }
       q.x += q.vx * dt; q.y += q.vy * dt;
       const tau = flame ? .3 : onGround ? eff('emberLife') * FIRE_CONST.emberCoolGround : eff('emberLife') * FIRE_CONST.emberCoolAir;

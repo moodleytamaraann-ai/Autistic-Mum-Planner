@@ -166,8 +166,8 @@ function buildFire(d, s, v) {
   s.writes = ['heat', 'smoke'];
   s.tendencies = {
     burnRate: A(clamp(.012 + (1 - d.persistence) * .07, 0, .5), 'fuel used per second; longer-lasting fires burn slower'),
-    heatOutput: A(clamp(.35 + d.intensity * .6, 0, 1), 'from the designer intensity'),
-    flameRate: A(clamp(20 + d.intensity * 120, 0, 200)),
+    heatIntensity: A(clamp(.35 + d.intensity * .6, 0, 1), 'from the designer intensity (dimensionless, not kW)'),
+    flameParcelRate: A(clamp(20 + d.intensity * 120, 0, 200)),
     flameHeight: A(clamp(25 + d.rise * 150, 10, 200), 'from the designer rise'),
     buoyancy: A(clamp(60 + d.rise * 220, 0, 400)),
     windLean: A(clamp(d.wind, 0, 1), 'from the designer wind sensitivity'),
@@ -176,7 +176,7 @@ function buildFire(d, s, v) {
     emberLife: A(clamp(2 + d.persistence * 6, 1, 20)),
     emberHeat: A(clamp(.35 + d.intensity * .4, 0, 1)),
     smokeYield: A(clamp(d.opacity, 0, 1), 'from the designer opacity'),
-    flicker: A(clamp(20 + d.intensity * 60, 0, 120)),
+    turbulence: A(clamp(20 + d.intensity * 60, 0, 120)),
     flickerHz: { value: 5.0, label: 'sample', note: 'SAMPLE ESTIMATE, NOT MEASURED. Replace with a measured value.' },
     flickerDepth: A(clamp(.1 + d.intensity * .2, 0, .5)),
     heatRadius: A(clamp(14 + d.intensity * 40, 5, 120))

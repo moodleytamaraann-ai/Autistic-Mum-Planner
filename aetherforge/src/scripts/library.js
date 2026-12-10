@@ -606,12 +606,12 @@ export const LIBRARY = [
     "label": "assumed",
     "note": "fraction of the fuel used per second; about 25 seconds for a full load"
    },
-   "heatOutput": {
+   "heatIntensity": {
     "value": 0.9,
     "label": "assumed",
-    "note": "heat a full-strength flame gives off"
+    "note": "dimensionless 0 to 1 scale of heat given off at full strength. NOT kW. Replace with heat release rate in kW (Register P03)."
    },
-   "flameRate": {
+   "flameParcelRate": {
     "value": 60,
     "label": "artistic",
     "note": "flame parcels per second at full heat"
@@ -659,7 +659,7 @@ export const LIBRARY = [
     "label": "assumed",
     "note": "how much smoke the fire gives off"
    },
-   "flicker": {
+   "turbulence": {
     "value": 40,
     "unit": "px/s",
     "label": "artistic"

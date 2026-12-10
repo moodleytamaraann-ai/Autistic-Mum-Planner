@@ -96,8 +96,8 @@ export const TYPES = {
       burnRate: T('1/s', 0, .5, .04, 'fraction of the fuel used per second'),
       flickerHz: T('Hz', .5, 20, 5, 'flicker rate of the flames (sample estimate until measured)'),
       flickerDepth: T('', 0, .5, .2, 'how much the flame height swings with the flicker'),
-      heatOutput: T('', 0, 1, .9, 'heat a full-strength flame gives off'),
-      flameRate: T('/s', 0, 200, 60, 'flame parcels emitted per second at full heat'),
+      heatIntensity: T('', 0, 1, .9, 'dimensionless 0 to 1 heat intensity at full strength (not kW)'),
+      flameParcelRate: T('/s', 0, 200, 60, 'flame parcels emitted per second at full heat'),
       flameHeight: T('px', 10, 200, 70, 'how far the flames reach'),
       buoyancy: T('px/s2', 0, 400, 160, 'upward acceleration of the hot gas'),
       windLean: T('', 0, 1, .6, 'how far the wind bends the flames'),
@@ -106,7 +106,7 @@ export const TYPES = {
       emberLife: T('s', 1, 20, 5, 'how long an ember keeps glowing'),
       emberHeat: T('', 0, 1, .6, 'heat a fresh ember gives to what it touches'),
       smokeYield: T('', 0, 1, .35, 'how much smoke the fire gives off'),
-      flicker: T('px/s', 0, 120, 40, 'random sideways flicker of the flames'),
+      turbulence: T('px/s', 0, 120, 40, 'random sideways flicker of the flames'),
       heatRadius: T('px', 5, 120, 26, 'how far the fire heat reaches')
     }
   },
