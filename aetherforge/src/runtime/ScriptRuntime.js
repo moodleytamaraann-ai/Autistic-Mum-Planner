@@ -267,7 +267,8 @@ class FireEngine {
     this.diameter = s.diameter ?? null;              // m. Effective fire diameter (Heskestad). Needed for the flame length.
     this.heatOfCombustion = s.heatOfCombustion ?? null; // kJ/kg. Effective heat of combustion. Needed to turn mass loss into kW.
     this.pxPerMetre = s.pxPerMetre ?? null;          // render setting: pixels per metre (ASSUMED until set from the Studio camera)
-    this.flameLengthM = 0; this.flameRenderPx = 0;   // physical flame length (m) and the render height it implies (px)
+    this.flameLengthM = 0; this.flameRenderPx = 0;   // physical flame length (m) and the height it implies in simulation units
+    this.launchGain = null; this.tipEma = null;      // mass-model fires only: launch speed is steered so the visible tip follows the physical length
     this.fuelMass = s.fuelMass ?? null;   // kg. If given, fuel is burned by mass (massLossRate, kg/s); otherwise by the fraction burnRate.
     this.heatNow = 0; this.damp = 0; this.p = []; this.acc = 0; this.emberAcc = 0;
     this.flameScale = 1;   // RENDER ONLY: set from the element mixer. Scales how the flame is drawn, never the physics.
@@ -291,11 +292,13 @@ class FireEngine {
     // Physical flame length (Heskestad, source-derived equation; inputs are assumed for the campfire).
     // Q (kW) = live × mass loss rate (kg/s) × heat of combustion (kJ/kg). L (m) = 0.235·Q^(2/5) − 1.02·D.
     if (this.fuelMass && this.diameter && this.heatOfCombustion) {
-      const Qkw = live * mix * T.massLossRate * this.heatOfCombustion;
+      const Qkw = live * mix * (1 - this.damp) * T.massLossRate * this.heatOfCombustion;   // (1 − damp): the same ASSUMED humidity damping as the heat (Register P22)
       this.flameLengthM = Qkw > 0 ? Math.max(0, 0.235 * Math.pow(Qkw, 0.4) - 1.02 * this.diameter) : 0;
       this.flameRenderPx = this.pxPerMetre ? this.flameLengthM * this.pxPerMetre : 0;
     }
-    const heat = clamp(live * this.fuel * eff('heatIntensity') * (1 - this.damp) * mix, 0, 1);
+    // Mass-model fires: heat follows the same constant mass loss as Q (no fuel-fraction factor), so heat and flame length agree.
+    // Fraction-model fires (test fire): heat falls with the fuel fraction, as before.
+    const heat = clamp(live * (this.fuelMass ? 1 : this.fuel) * eff('heatIntensity') * (1 - this.damp) * mix, 0, 1);
     this.heatNow = heat;
     // 2. heat and smoke go into the shared fields
     this.clock += dt;
@@ -305,7 +308,9 @@ class FireEngine {
     // 3. flames: hot parcels that rise, lean with the wind and die young
     this.acc += heat * eff('flameParcelRate') * dt;
     while (this.acc >= 1 && this.p.length < 900) {
-      this.acc--; const H = eff('flameLaunchScale') * (.3 + .7 * heat) * fs, sp = H * (1.1 + R() * .7);
+      if (this.flameRenderPx > 0 && this.launchGain === null) this.launchGain = this.flameRenderPx;   // start near where the steering settles (gain ≈ target height), then steer
+      const launch = (this.flameRenderPx > 0 && this.launchGain !== null) ? this.launchGain : eff('flameLaunchScale');
+      this.acc--; const H = launch * (.3 + .7 * heat) * fs, sp = H * (1.1 + R() * .7);
       this.p.push({ kind: 'flame', x: src.x + (R() - .5) * 16, y: src.y - 2, vx: (R() - .5) * 14, vy: -sp, th: clamp(heat * (.75 + R() * .25)), age: 0, life: .35 + H / 120 * (.7 + R() * .5), size: 5 + H * .11 * (.6 + R() * .6) });
     }
     if (this.acc > 3) this.acc = 3;
@@ -329,6 +334,16 @@ class FireEngine {
       if (q.y > GROUND - 3) { q.y = GROUND - 3; q.vy = 0; q.vx *= Math.exp(-dt * 4); }
       if (!flame && q.th > .12) paint(w, 'heat', q.x, q.y, eff('emberHeat') * q.th, FIRE_CONST.emberPaintRadius, true);
     }
+    // Visible flame tip: 95th-percentile height of live flame parcels, averaged over about 1 s.
+    // ASSUMED mapping: this tip height is treated as the Heskestad mean flame height (50% intermittency).
+    if (this.flameRenderPx > 0) {
+      const hs = []; for (const q of this.p) if (q.kind === 'flame') hs.push(src.y - q.y);
+      hs.sort((a, b) => a - b);
+      const tip = hs.length >= 5 ? hs[Math.min(hs.length - 1, Math.floor(hs.length * .95))] : (hs.length ? hs[hs.length - 1] : 0);
+      this.tipEma = this.tipEma === null ? tip : this.tipEma + (tip - this.tipEma) * Math.min(1, dt / 1.0);
+      // steer the launch speed so the visible tip follows the physical length (slow, bounded); only with enough flames to measure
+      if (hs.length >= 5 && this.launchGain !== null) this.launchGain = clamp(this.launchGain * Math.exp(.8 * dt * (this.flameRenderPx - this.tipEma) / this.flameRenderPx), 5, 400);
+    }
     if (this.p.length > 900) this.p.splice(0, this.p.length - 900);
   }
   publicState() { return { parcels: this.p, fuel: this.fuel, stage: this.stage, tendencies: this.base }; }
@@ -338,6 +353,8 @@ class FireEngine {
     if (name === 'fuel') return this.fuel;
     if (name === 'flameLengthM') return this.flameLengthM;
     if (name === 'flameRenderPx') return this.flameRenderPx;
+    if (name === 'flameTipPx') return this.tipEma ?? 0;
+    if (name === 'flameTipRatio') return this.flameRenderPx > 0 && this.tipEma !== null ? this.tipEma / this.flameRenderPx : 0;
     if (name === 'flameHeight') return fl.length ? fl.reduce((a, q) => a + (this.src.y - q.y), 0) / fl.length : 0;
     if (name === 'embers') return this.p.filter(q => q.kind === 'ember').length;
     if (name === 'leanX') return fl.length ? fl.reduce((a, q) => a + (q.x - this.src.x), 0) / fl.length : 0;

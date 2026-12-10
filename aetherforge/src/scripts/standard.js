@@ -128,7 +128,7 @@ export const TYPES = {
 // object 'airborne' = the most bodies in the air at the same time during the run
 export const METRICS = {
   particles: ['meanHeight', 'meanX', 'count'], volume: ['total', 'lowFraction', 'nearFraction'], object: ['airborne', 'meanHeight', 'meanX', 'burnt'],
-  fire: ['fuel', 'flameHeight', 'embers', 'leanX', 'flameLengthM', 'flameRenderPx'],
+  fire: ['fuel', 'flameHeight', 'embers', 'leanX', 'flameLengthM', 'flameRenderPx', 'flameTipPx', 'flameTipRatio'],
   creature: ['everChose', 'chosenNow', 'finalDistanceTo'], force: ['windAt', 'wakeRatio']
 };
 export const FORBIDDEN_IN_CODE = ['window', 'document', 'fetch', 'eval', 'Function', 'Math.random', 'Date', 'import', 'globalThis', 'XMLHttpRequest', 'localStorage', 'sessionStorage', 'indexedDB', 'WebSocket', 'require', 'process', 'setTimeout', 'setInterval'];

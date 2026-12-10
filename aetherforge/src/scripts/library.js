@@ -580,7 +580,7 @@ export const LIBRARY = [
   "status": "draft",
   "type": "fire",
   "defaultOn": false,
-  "description": "A wood campfire of about 0.5 m, with 5 kg of dry pine. First entity to be validated physically. Mass loss 0.003 kg/s is ASSUMED (midpoint of an unverified chat range of 2 to 4.9 g/s). Fuel mass 5 kg is ASSUMED. Flames, embers and smoke use the same settings as element.fire until each is validated. Flame length: Heskestad, using diameter 0.5 m (ASSUMED) and heat of combustion 15.6 MJ/kg (NIST crib value, not a campfire value). Render scale 50 px per metre is ASSUMED until set from the Studio camera.",
+  "description": "A wood campfire of about 0.5 m, with 5 kg of dry pine. First entity to be validated physically. Mass loss 0.003 kg/s is ASSUMED (midpoint of an unverified chat range of 2 to 4.9 g/s). Fuel mass 5 kg is ASSUMED. Flames, embers and smoke use the same settings as element.fire until each is validated. Flame length: Heskestad, using diameter 0.5 m (ASSUMED) and heat of combustion 15.6 MJ/kg (NIST crib value, not a campfire value). Render scale 50 px per metre is ASSUMED until set from the Studio camera. The visible flame tip is steered to follow the physical flame length; the tip is the 95th-percentile flame height averaged over 1 s (ASSUMED mapping to the Heskestad mean height).",
   "author": "AetherForge",
   "created": "2026-12-09",
   "setup": {
@@ -701,7 +701,7 @@ export const LIBRARY = [
   ],
   "tests": [
    {
-    "name": "flames rise in still air",
+    "name": "flames rise in still air to at least 70% of the physical flame length within 4 s",
     "seconds": 4,
     "setup": {
      "wind": 0,
@@ -709,11 +709,12 @@ export const LIBRARY = [
      "spread": 8,
      "sun": 0.2
     },
-    "measure": "flameHeight",
+    "measure": "flameTipPx",
     "expect": {
      "op": ">",
-     "value": 12
-    }
+     "value": 20
+    },
+    "note": "Target tip is 29.2 sim units (0.584 m at 50 per metre). The test-fire threshold (mean height > 12) does not apply to the campfire."
    },
    {
     "name": "flames are shorter in damp air",
@@ -780,6 +781,36 @@ export const LIBRARY = [
     "expect": {
      "op": ">",
      "value": 0.9
+    }
+   },
+   {
+    "name": "visible flame tip is not below 85% of the physical flame length",
+    "seconds": 120,
+    "setup": {
+     "wind": 0,
+     "gust": 0,
+     "spread": 8,
+     "sun": 0.2
+    },
+    "measure": "flameTipRatio",
+    "expect": {
+     "op": ">",
+     "value": 0.85
+    }
+   },
+   {
+    "name": "visible flame tip is not above 115% of the physical flame length",
+    "seconds": 120,
+    "setup": {
+     "wind": 0,
+     "gust": 0,
+     "spread": 8,
+     "sun": 0.2
+    },
+    "measure": "flameTipRatio",
+    "expect": {
+     "op": "<",
+     "value": 1.15
     }
    }
   ]
