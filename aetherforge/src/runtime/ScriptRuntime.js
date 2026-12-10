@@ -63,7 +63,7 @@ export class World {
     { const c = this.ctl.clock; if (c && c.on) { c.hour = (c.hour + 24 * DT / Math.max(5, c.dayLength)) % 24; this.applyClock(); } }
     this.gustBoost *= Math.exp(-DT / 2.2); this.blasts = this.blasts.filter(b => this.t - b.t0 < 6);
     for (const [, ch] of this.channels) if (!ch.persistent) ch.grid.fill(0);
-    for (const order of ['force', 'particles', 'fire', 'volume', 'object', 'creature']) for (const inst of this.instances) if (inst.script.type === order && inst.enabled) { inst.step(DT); inst.runCode && inst.runCode(DT); }
+    for (const order of ['force', 'particles', 'fire', 'structure', 'volume', 'object', 'creature']) for (const inst of this.instances) if (inst.script.type === order && inst.enabled) { inst.step(DT); inst.runCode && inst.runCode(DT); }
   }
   hash() { let h = 2166136261 >>> 0; const mix = n => { h ^= (Math.round(n * 1000) | 0) >>> 0; h = Math.imul(h, 16777619) >>> 0; };
     mix(this.steps); for (const [, ch] of this.channels) for (let k = 0; k < ch.grid.length; k += 7) mix(ch.grid[k]);
@@ -91,7 +91,7 @@ export function senseAt(world, x, y, name) {
   }
 }
 function createInstance(script, world, opts) {
-  const make = { force: ForceEngine, particles: ParticleEngine, fire: FireEngine, volume: VolumeEngine, object: ObjectEngine, creature: CreatureEngine }[script.type];
+  const make = { force: ForceEngine, particles: ParticleEngine, fire: FireEngine, structure: StructureEngine, volume: VolumeEngine, object: ObjectEngine, creature: CreatureEngine }[script.type];
   const inst = new make(script, world, mulberry32(strHash(world.seed + '|' + script.id + '|' + (opts.index || 0))));
   inst.enabled = opts.enabled !== false;
   inst.mix = opts.mix ?? 1;
@@ -262,6 +262,118 @@ class ObjectEngine {
   hashInto(mix) { for (const o of this.bodies) { mix(o.x); mix(o.y); } }
   metric(name) { const b = this.bodies; if (name === 'airborne') return this.peakAir || 0; if (name === 'burnt') return b.filter(o => o.burnt).length; if (name === 'meanHeight') return b.reduce((a, o) => a + GROUND - o.y, 0) / b.length; if (name === 'meanX') return b.reduce((a, o) => a + o.x, 0) / b.length; }
   inspect() { return { bodies: this.bodies.length, airborne: this.metric('airborne') }; }
+}
+
+// ---------- structure engine: an entity made of parts with materials and states (version 1.1) ----------
+// Named structure constants. Labels: ASSUMED = working value with no verified source; ARTISTIC = chosen for the look; CONTROL = numerical.
+const STRUCT_CONST = {
+  heatReach: 2.5,           // ASSUMED: a burning part's heat reaches this many part radii
+  contactRange: 6,          // ASSUMED: sim units beyond touching at which a flaming neighbour counts as flame contact
+  smokePaint: .03,          // ARTISTIC: converts a state's smoke output (0 to 1) to a paint value
+  emberCap: 200,            // CONTROL: most embers alive per structure
+  emberRiseMin: 40, emberRiseRange: 60, emberDrift: .35, emberFall: 25, emberCool: 2.5, emberHeat: .6, emberPaintRadius: 14,   // ASSUMED: same ember motion as the fire engine
+  layoutBranchSide: .8, layoutBranchLift: .4,   // ARTISTIC: how branches sit on the trunk
+};
+const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+class StructureEngine {
+  constructor(script, world, rng) {
+    this.script = script; this.world = world; this.rng = rng; this.base = {};
+    const s = script.setup, mats = script.materials, R = rng, parts = [];
+    const [ax, ay] = s.at, H = s.layout && s.layout.trunkHeight || 150;
+    const byKind = {}; const order = script.parts;
+    for (const kind of order) {
+      byKind[kind.id] = [];
+      for (let k = 0; k < kind.count; k++) {
+        const parent = kind.attachedTo ? byKind[kind.attachedTo][k % byKind[kind.attachedTo].length] : null;
+        let x, y, r;
+        if (!parent) { const segH = H / kind.count; x = ax; y = ay - segH * (k + .5); r = clamp(segH * .5, 10, 22); }   // roots stack as segments so the base can scorch first
+        else if (parent.kind === 'trunk' || parent.root) { const frac = .35 + .6 * (k + .5) / kind.count, side = k % 2 ? 1 : -1, L = 40 + R() * 30; x = ax + side * L * STRUCT_CONST.layoutBranchSide; y = ay - H * frac - L * STRUCT_CONST.layoutBranchLift; r = 12; }
+        else { const side = (k % 2 ? 1 : -1) * (6 + R() * 14); x = parent.x + side; y = parent.y - 6 - R() * 10; r = parent.kind === 'branch' ? 9 : 12; }
+        const p = { id: kind.id, kind: kind.kind, material: kind.material, idx: k, x, y, r, parent: parent ? parent.n : -1, root: !parent, state: script.initialState, tIn: 0, holds: [], ignitedAt: null, sway: 0, n: parts.length };
+        parts.push(p); byKind[kind.id].push(p);
+      }
+    }
+    this.parts = parts; this.t = 0; this.embers = []; this.emberAcc = 0; this.stateNames = Object.keys(script.states);
+    this.mats = mats; this.trs = script.transitions || [];
+  }
+  // effective material property: base value, with every reaction whose condition holds at the part applied
+  prop(p, key) {
+    let v = this.mats[p.material][key].value;
+    for (const r of this.script.reactions || []) {
+      if (r.change.tendency !== key || !(r.change.material === '*' || r.change.material === undefined || r.change.material === p.material)) continue;
+      const x = this.sense(p, r.when.sense), on = hasOwn(r.when, 'above') ? x > r.when.above : x < r.when.below;
+      if (on) v = hasOwn(r.change, 'times') ? v * r.change.times : v + r.change.plus;
+    }
+    return v;
+  }
+  sense(p, name) {
+    const w = this.world;
+    if (name === 'heat') {
+      let h = senseAt(w, p.x, p.y, 'heat');
+      for (const q of this.parts) { if (q === p) continue; const wr = this.script.states[q.state].writes; if (!wr || !wr.heat) continue; const R = Math.max(CELL, q.r * STRUCT_CONST.heatReach), d2 = (p.x - q.x) ** 2 + (p.y - q.y) ** 2; h = Math.max(h, wr.heat * Math.exp(-d2 / (R * R))); }
+      return clamp(h);
+    }
+    if (name === 'flameContact') {
+      let c = 0;
+      for (const inst of w.instances) { if (inst.script.type !== 'fire') continue; for (const q of inst.p) if (q.kind === 'flame' && (p.x - q.x) ** 2 + (p.y - q.y) ** 2 < (p.r + 4) ** 2) c += q.th; }
+      for (const q of this.parts) if (q !== p && q.state === 'flaming' && (p.x - q.x) ** 2 + (p.y - q.y) ** 2 < (p.r + q.r + STRUCT_CONST.contactRange) ** 2) c += 1;
+      return clamp(c);
+    }
+    if (name === 'emberLanding') {
+      let c = 0;
+      for (const inst of w.instances) { const list = inst.script.type === 'fire' ? inst.p : inst.embers; if (!list) continue; for (const q of list) if ((q.kind === undefined || q.kind === 'ember') && (p.x - q.x) ** 2 + (p.y - q.y) ** 2 < (p.r + 3) ** 2) c += q.th; }
+      return clamp(c);
+    }
+    return senseAt(w, p.x, p.y, name);
+  }
+  cond(c, p) {
+    if (c.any) return c.any.some(x => this.cond(x, p));
+    if (c.all) return c.all.every(x => this.cond(x, p));
+    if (c.elapsedInState) { const e = c.elapsedInState; return p.tIn >= (hasOwn(e, 'atLeast') ? e.atLeast : this.prop(p, e.atLeastMaterial)); }
+    const x = this.sense(p, c.sense);
+    if (hasOwn(c, 'above')) return x > c.above; if (hasOwn(c, 'below')) return x < c.below;
+    if (hasOwn(c, 'aboveMaterial')) return x > this.prop(p, c.aboveMaterial); return x < this.prop(p, c.belowMaterial);
+  }
+  step(dt) {
+    const w = this.world, R = this.rng, S = this.script.states; this.t += dt;
+    // 1. decide every part's next state from the CURRENT states of all parts (order does not matter)
+    const next = [];
+    for (const p of this.parts) {
+      p.tIn += dt; let to = null;
+      for (let i = 0; i < this.trs.length; i++) {
+        const t = this.trs[i]; if (t.from !== p.state) continue;
+        const on = this.cond(t.when, p); p.holds[i] = on ? (p.holds[i] || 0) + dt : 0;
+        if (on && p.holds[i] >= (t.when.for || 0)) { to = t.to; break; }
+      }
+      next.push(to);
+      p.sway = clamp(senseAt(w, p.x, p.y, 'wind') * (1 - (this.mats[p.material].stiffness ? this.mats[p.material].stiffness.value : 0)));
+    }
+    this.parts.forEach((p, i) => { if (next[i] && next[i] !== p.state) { p.state = next[i]; p.tIn = 0; p.holds = []; if (p.ignitedAt === null && (p.state === 'smouldering' || p.state === 'flaming')) p.ignitedAt = this.t; } });
+    // 2. give off what the new state gives off: heat and smoke into the shared fields, embers as parcels
+    for (const p of this.parts) {
+      const d = S[p.state], wr = d.writes; if (!wr) continue;
+      if (wr.heat) paint(w, 'heat', p.x, p.y, wr.heat, Math.max(CELL, p.r * STRUCT_CONST.heatReach));
+      if (wr.smoke) paint(w, 'smoke', p.x, p.y, STRUCT_CONST.smokePaint * wr.smoke, p.r, true);
+      if (d.spawns && d.spawns.embers) { p.emberAcc = (p.emberAcc || 0) + d.spawns.embers.rate * dt; while (p.emberAcc >= 1 && this.embers.length < STRUCT_CONST.emberCap) { p.emberAcc--; const [wu] = w.wind(p.x, p.y); this.embers.push({ kind: 'ember', x: p.x + (R() - .5) * 10, y: p.y, vx: (R() - .5) * 30 + wu * STRUCT_CONST.emberDrift, vy: -(STRUCT_CONST.emberRiseMin + R() * STRUCT_CONST.emberRiseRange), th: 1, age: 0, life: 5 * (.6 + R() * .8) }); } p.emberAcc = Math.min(p.emberAcc, 3); }
+    }
+    // 3. move and cool this structure's embers
+    for (let n = this.embers.length - 1; n >= 0; n--) {
+      const q = this.embers[n]; q.age += dt; if (q.age > q.life || q.x < -40 || q.x > W + 40) { this.embers.splice(n, 1); continue; }
+      const [fu, fv] = w.wind(q.x, q.y); q.vx += (fu * .6 - q.vx) * dt / 1.6; q.vy += (fv * .4 - q.vy) * dt / 1.6 + STRUCT_CONST.emberFall * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+      q.th *= Math.exp(-dt / (q.y >= GROUND - 4 ? q.life * STRUCT_CONST.emberCool : q.life * .8)); if (q.y > GROUND - 3) { q.y = GROUND - 3; q.vy = 0; q.vx *= Math.exp(-dt * 4); }
+      if (q.th > .12) paint(w, 'heat', q.x, q.y, STRUCT_CONST.emberHeat * q.th, STRUCT_CONST.emberPaintRadius, true);
+    }
+  }
+  publicState() { return { parts: this.parts, embers: this.embers }; }
+  hashInto(mix) { for (const p of this.parts) { mix(this.stateNames.indexOf(p.state)); mix(Math.round(p.tIn * 10)); } mix(this.embers.length); }
+  metric(name, arg) {
+    const a = String(arg || '').split(':');
+    if (name === 'partsInState') return this.parts.filter(p => p.id === a[0] && p.state === a[1]).length;
+    if (name === 'partsBurning') return this.parts.filter(p => p.state === 'flaming' || p.state === 'smouldering').length;
+    if (name === 'ignitedBefore') { const first = id => { const t = this.parts.filter(p => p.id === id && p.ignitedAt !== null).map(p => p.ignitedAt); return t.length ? Math.min(...t) : Infinity; }; const x = first(a[0]), y = first(a[1]); return x < y ? 1 : 0; }
+    if (name === 'swayRatio') { const m = id => { const l = this.parts.filter(p => p.id === id); return l.length ? l.reduce((u, p) => u + p.sway, 0) / l.length : 0; }; const d = m(a[1]); return d > 0 ? m(a[0]) / d : 0; }
+  }
+  inspect() { const c = {}; for (const p of this.parts) c[p.state] = (c[p.state] || 0) + 1; return { parts: this.parts.length, states: c, embers: this.embers.length }; }
 }
 
 // ---------- fire engine: fuel, flames, embers, heat and smoke. Reacts to wind, humidity and what it touches ----------
@@ -519,7 +631,7 @@ export function runScriptTests(script, { library = [], seed = 7 } = {}) {
   const runOnce = (test, setup) => {
     const w = new World({ seed }); Object.assign(w.ctl, setup || {}); forces.forEach(f => w.add(f));
     for (const id of test.with || []) { const c = library.find(x => x.id === id); if (c && c.id !== script.id && c.type !== 'force') w.add(c); }   // companions the test asks for
-    const inst = w.add(script);
+    const inst = w.add(test.structureAt && script.type === 'structure' ? { ...script, setup: { ...script.setup, at: test.structureAt } } : script);
     const events = (test.events || []).map(e => ({ ...e, step: Math.round(e.at / DT), done: false }));
     const steps = Math.round(test.seconds / DT);
     for (let k = 0; k < steps; k++) {
@@ -532,7 +644,7 @@ export function runScriptTests(script, { library = [], seed = 7 } = {}) {
   const results = (script.tests || []).map(t => {
     const a = runOnce(t, t.setup); let ref = t.expect.value, cmp = null;
     if (t.compare) { cmp = runOnce(t, t.compare.setup).value; ref = cmp; }
-    const op = t.expect.op, val = a.value, pass = op === '>' ? val > ref : op === '<' ? val < ref : op === '>=' ? val >= ref : val <= ref;
+    const op = t.expect.op, val = a.value, pass = op === '>' ? val > ref : op === '<' ? val < ref : op === '>=' ? val >= ref : op === '==' ? val === ref : val <= ref;
     return { name: t.name, pass, value: +(+val).toFixed(3), against: +(+ref).toFixed(3), op, compared: cmp !== null, hash: a.hash };
   });
   return { valid: true, errors: [], warnings: v.warnings, results, passed: results.filter(r => r.pass).length, failed: results.filter(r => !r.pass).length, runtime: RUNTIME_VERSION };

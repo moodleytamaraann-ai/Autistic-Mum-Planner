@@ -1,6 +1,6 @@
 # Parts, states and reactions: schema design (v1.1-draft)
 
-Status: **design for sign-off. Nothing here is implemented.** The example is `docs/examples/tree.example.json`.
+Status: **signed off 10 Dec 2026. Step 2 (validator and engine) is implemented. The tree script itself (step 3) and drawing in the Studio (step 4) are not.** The example is `docs/examples/tree.example.json`, now valid under the standard. Tests: `tests/test-structure.mjs`.
 Aim: any entity can be made of parts that have materials and states, sense their surroundings, change state by rules, and give things off in each state. Fire spreading onto a tree is the first proof. The same model is meant to carry over to regions of an image later.
 
 ## 1. Why a new layer
@@ -64,3 +64,13 @@ After the tree, the gecko gets states through the same fields. For example `calm
 3. **Sway:** wind bending is a render-level effect scaled by material stiffness and does not change ignition. Agree?
 4. **Ash and fall:** burnt parts fade or drop as a visual change, not as new physical objects, in the first version. Agree?
 5. **Time scale:** a tree burn can take minutes. Tests may run up to an hour (the standard now allows 3600 s). Agree?
+
+## 9. What changed from the sketch (found while implementing)
+
+- **Trunk as segments.** A one-part trunk sensed heat at its centre, 75 units up, and a ground fire never reached it. Root parts now stack as segments from the ground. In the tests, the base segment catches before the top (84 s against 95 s).
+- **The "leaves ignite before the trunk near a campfire" test was removed.** The fire's heat reaches only about 2 radii (roughly 30 to 50 units) from the source, and a flame is about 40 units tall, so a ground fire scorches the trunk base first, as real ground fires do. Leaves in a canopy catch first only if something lifts heat up there (large flames or embers). That needs its own test with its own source, not an assumption.
+- **What the tests now prove instead:** at equal heat, thin low-ignition-heat parts (leaves) catch while bark does not; wet parts need more heat; a hold time is required before a state changes; a flaming part sets a touching neighbour alight and not one 120 units away; a tree 300+ units from the fire is untouched; branches sway more than the trunk under the same wind (ratio about 9); flaming parts throw embers; the same seed gives the same result.
+- **Order independence.** Every part's next state is decided from the current states of all parts, then applied together, so part order does not change the result. Between two separate structures there is a one-step order effect, because the shared heat field is cleared each step.
+- **`==` added** as a test operator, for exact counts.
+- **Step order.** The world steps force, particles, fire, structure, volume, object, creature. Structures therefore read this step's fire heat.
+- **Existing behaviour is unchanged.** `tests/test-scenarios.mjs` reproduces five recorded multi-entity scenarios exactly.
