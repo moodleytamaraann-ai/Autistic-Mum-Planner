@@ -1962,9 +1962,10 @@
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // ../../../tmp/claude-0/s/584955444414/scratchpad/mstudio/entry_v2.js
-  var entry_v2_exports = {};
-  __export(entry_v2_exports, {
+  // aetherforge/tools/studio-entry.js
+  var studio_entry_exports = {};
+  __export(studio_entry_exports, {
+    BRAIN_RECORD: () => BRAIN_RECORD,
     DT: () => DT,
     LIBRARY: () => LIBRARY,
     RUNTIME_VERSION: () => RUNTIME_VERSION,
@@ -6687,7 +6688,10 @@
       ]
     }
   ];
-  return __toCommonJS(entry_v2_exports);
+
+  // aetherforge/src/scripts/brainRecord.js
+  var BRAIN_RECORD = { "recorded": "2026-12-10", "scripts": [{ "id": "creature.gecko", "revision": 1, "hash": "53361e14b4da8673c0a8a360a6d0dd27694a13b4d945bd4d4ce063ba78a4b96b" }, { "id": "creature.moth", "revision": 1, "hash": "4c895489fe822d226b4886408c8ea43cb194f7238da3985a8756f29f0f8bc835" }, { "id": "element.campfire", "revision": 1, "hash": "07801b54fb3f0034fbc4966d4f3c599e58a5c4b440c4d15ebe01fb1f9a9531a4" }, { "id": "element.fire", "revision": 1, "hash": "fbc2013cdee6bae973ce8996b3e610ce05707022afdc33a8766cf4a8c2b828fa" }, { "id": "element.fog", "revision": 1, "hash": "424341c1d7fe4e9b703b99b8fc34603c7255a2a56f84416818dde41177cce621" }, { "id": "element.mist", "revision": 1, "hash": "b904bf59566e585e18720a947f3f881e9ceb8db42c30898564757ca9ecac16cf" }, { "id": "element.smoke", "revision": 1, "hash": "cadfd7da4816d1523eedf3fdb83975fd8f209b1664f62572878c78b7445d2a35" }, { "id": "force.gusty-wind", "revision": 1, "hash": "5221dcdcb1c690555256c3ef5375dc2ed68a191c5000b21600c5625288f5d6df" }, { "id": "object.leaves", "revision": 1, "hash": "8df4988ebcfa0df7fe7cda8a0ab4c67b30cfd94a689eee767e79183091efdeae" }, { "id": "structure.tree", "revision": 1, "hash": "8fc3e7c588c31187a65ca10943aa2f76ea38a1da95d54fe8e2d74d52f89ab1f9" }] };
+  return __toCommonJS(studio_entry_exports);
 })();</script>
   <script>
     const STAGE_W = 1280;
@@ -14027,11 +14031,24 @@
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afGusty"> Gusty wind script instead of uniform studio wind</label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afEnv" checked> Studio environment drives the scene (temperature, humidity, sun)</label>' +
         '<button id="afExport" style="margin-top:8px;width:100%">Export fire log (CSV)</button>' +
-        '<div id="afFireStatus" style="margin-top:6px;color:#91a8b3">off</div>';
+        '<div id="afFireStatus" style="margin-top:6px;color:#91a8b3">off</div><div id="afBrain" style="margin-top:4px;color:#6b8794;font-size:11px">Brain record: checking…</div>';
       var $a = function (id) { return document.getElementById(id); };
       var world = null, fire = null, tree = null, on = false, acc = 0, lastTs = null, frames = 0, rows = [], recording = false, msgUntil = 0, outSince = 0, cycles = 0;
       function say(t) { $a('afFireStatus').textContent = t; msgUntil = Date.now() + 5000; }   // a message stays 5 s, then the live status returns
 
+      // Brain record: the Brain (Supabase schema aetherforge) holds each script's versions, evidence labels and test results, recorded from the backend.
+      // The page carries the fingerprint of each recorded script (AF.BRAIN_RECORD) and checks it against the scripts it runs. No connection is made.
+      (function () {
+        var el = document.getElementById('afBrain'), R = AF.BRAIN_RECORD;
+        function canon(v) { return Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + canon(v[k]); }).join(',') + '}' : JSON.stringify(v); }
+        function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return b.toString(16).padStart(2, '0'); }).join(''); }
+        if (!el || !R || !window.crypto || !crypto.subtle) { if (el) el.textContent = 'Brain record: not checked in this browser'; return; }
+        Promise.all(AF.LIBRARY.map(function (sc) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(canon(sc))).then(function (d) { var rec = R.scripts.filter(function (r) { return r.id === sc.id; })[0]; return { id: sc.id, ok: !!rec && rec.hash === hex(d), rev: rec ? rec.revision : null }; }); })).then(function (rows) {
+          var ok = rows.filter(function (r) { return r.ok; }).length, bad = rows.filter(function (r) { return !r.ok; }).map(function (r) { return r.id; });
+          el.textContent = 'Brain record: ' + ok + ' of ' + rows.length + ' scripts match their recorded versions (recorded ' + R.recorded + ')' + (bad.length ? ' · not yet recorded: ' + bad.join(', ') : '');
+          el.style.color = bad.length ? '#d9a441' : '#6b8794'; el.title = rows.map(function (r) { return r.id + ' revision ' + r.rev + (r.ok ? '' : ' (changed)'); }).join('\n');
+        }).catch(function () { el.textContent = 'Brain record: not checked in this browser'; });
+      })();
       function windMs() {   // the Studio's one wind reading (ENV.currentWindMs), capped at the behaviour scene's 10 m/s
         if (!$a('afWind').checked) return 0;
         var u = (typeof ENV !== 'undefined' && ENV.currentWindMs) ? ENV.currentWindMs() : Math.max(-1, Math.min(1, state.cgi.wind)) * WIND_MAX_MS;

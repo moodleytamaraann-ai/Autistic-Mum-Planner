@@ -24,7 +24,7 @@ let fails = 0; const ok = (c, m, d = '') => { console.log((c ? 'PASS: ' : 'FAIL:
     for (let i = 0; i < 60 * 200; i++) step();
     const L = {}; leaves().forEach(o => { L[o.fsm.state] = (L[o.fsm.state] || 0) + 1; }); out.leafStates = L;
     for (let i = 0; i < 20; i++) { t += 1000 / 60; mainLoop(t); }
-    out.ids = w.instances.map(i => i.script.id);
+    out.ids = w.instances.map(i => i.script.id); out.brain = $('afBrain').textContent;
     return out;
   });
   const el = await p.$('#behaviourFire'); await el.scrollIntoViewIfNeeded(); await el.screenshot({ path: path.join(process.cwd(), 'behaviour-life.png') });
@@ -32,6 +32,8 @@ let fails = 0; const ok = (c, m, d = '') => { console.log((c ? 'PASS: ' : 'FAIL:
   ok(r.leafCount === 14 && r.mothCount === 4, 'leaves and moths are in the scene', `${r.leafCount} leaves, ${r.mothCount} moths`);
   ok(r.mothsDrawnAtDusk >= 2, 'at dusk, moths are drawn to the lantern', `${r.mothsDrawnAtDusk} of 4`);
   ok(Object.keys(r.leafStates).length >= 2, 'leaves change state near the fire (not all dry)', JSON.stringify(r.leafStates));
+  await p.waitForTimeout(300); r.brain = await p.$eval('#afBrain', e => e.textContent);
+  ok(/10 of 10 scripts match/.test(r.brain), 'the page confirms its 10 scripts match the Brain record', r.brain);
   const real = errs.filter(e => !/tailwind/i.test(e)); ok(real.length === 0, 'no page errors', real.join(' | '));
   console.log(JSON.stringify({ hash, ids: r.ids }));
   await b.close(); process.exit(fails ? 1 : 0);
