@@ -1,0 +1,25 @@
+{
+  "data": "SAMPLE VALUES. No measured reference used. Runtime test drive only.",
+  "scenario": {
+    "seconds": 30,
+    "wind": 0.3,
+    "gust": 0.2,
+    "humidity_spread_C": 8,
+    "sun": 0.3,
+    "leaves": 14
+  },
+  "flicker_sample_set_hz": 5,
+  "flicker_observed_hz": 5,
+  "flicker_measure": "rise speed of newly born flames, sampled every step",
+  "flame_height_px": {
+    "mean": 18.9,
+    "min": 0,
+    "max": 117.7
+  },
+  "fuel_start": 0.9993333333333333,
+  "fuel_end": 0,
+  "embers_max_alive": 8,
+  "leaves_burnt_end": 5,
+  "leaves_total": 14,
+  "stage_end": "out"
+}

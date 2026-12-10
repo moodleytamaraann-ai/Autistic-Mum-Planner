@@ -1,0 +1,208 @@
+{
+  "schema": "aetherforge.script",
+  "version": "1.0",
+  "id": "element.fire",
+  "name": "Fire",
+  "revision": 1,
+  "status": "draft",
+  "type": "fire",
+  "defaultOn": false,
+  "description": "A burning source. It uses up its fuel, throws flames up and sends embers on the wind. Flames lean downwind and shorten in damp air. Embers that settle keep glowing and can set light material alight.",
+  "author": "AetherForge",
+  "created": "2026-12-09",
+  "setup": {
+    "at": "smokeSource",
+    "fuel": 1
+  },
+  "senses": [
+    "wind",
+    "humidity",
+    "disturbance"
+  ],
+  "writes": [
+    "heat",
+    "smoke"
+  ],
+  "look": {
+    "draw": "flame",
+    "colour": "#e8843a"
+  },
+  "tendencies": {
+    "burnRate": {
+      "value": 0.04,
+      "label": "assumed",
+      "note": "fraction of the fuel used per second; about 25 seconds for a full load"
+    },
+    "heatOutput": {
+      "value": 0.9,
+      "label": "assumed",
+      "note": "heat a full-strength flame gives off"
+    },
+    "flameRate": {
+      "value": 60,
+      "label": "artistic",
+      "note": "flame parcels per second at full heat"
+    },
+    "flameHeight": {
+      "value": 70,
+      "unit": "px",
+      "label": "artistic",
+      "note": "how far the flames reach; tune by eye against reference footage"
+    },
+    "buoyancy": {
+      "value": 160,
+      "unit": "px/s2",
+      "label": "assumed",
+      "note": "upward acceleration of the hot gas"
+    },
+    "windLean": {
+      "value": 0.6,
+      "label": "assumed",
+      "note": "how far the wind bends the flames"
+    },
+    "humidityDamp": {
+      "value": 0.7,
+      "label": "assumed",
+      "note": "how much damp air reduces the heat and the flame size"
+    },
+    "emberRate": {
+      "value": 2.5,
+      "label": "assumed",
+      "note": "embers thrown per second at full heat"
+    },
+    "emberLife": {
+      "value": 5,
+      "unit": "s",
+      "label": "assumed",
+      "note": "how long an ember keeps glowing"
+    },
+    "emberHeat": {
+      "value": 0.6,
+      "label": "assumed",
+      "note": "heat a fresh ember gives to what it touches"
+    },
+    "smokeYield": {
+      "value": 0.35,
+      "label": "assumed",
+      "note": "how much smoke the fire gives off"
+    },
+    "flicker": {
+      "value": 40,
+      "unit": "px/s",
+      "label": "artistic"
+    },
+    "heatRadius": {
+      "value": 26,
+      "unit": "px",
+      "label": "assumed"
+    },
+    "flickerHz": {
+      "value": 5.0,
+      "label": "sample",
+      "note": "SAMPLE ESTIMATE, NOT MEASURED. From the scaling law f = 0.48*sqrt(g/d) at a 0.1 m diameter (4.75 Hz), rounded to 5.0. Replace with a measured value."
+    },
+    "flickerDepth": {
+      "value": 0.2,
+      "label": "assumed",
+      "note": "how much the flame height swings with the flicker"
+    }
+  },
+  "reactions": [
+    {
+      "when": {
+        "sense": "humidity",
+        "above": 0.85
+      },
+      "change": {
+        "tendency": "flameHeight",
+        "times": 0.7
+      },
+      "label": "assumed",
+      "note": "damp air shortens flames"
+    }
+  ],
+  "tests": [
+    {
+      "name": "flames rise in still air",
+      "seconds": 4,
+      "setup": {
+        "wind": 0,
+        "gust": 0,
+        "spread": 8,
+        "sun": 0.2
+      },
+      "measure": "flameHeight",
+      "expect": {
+        "op": ">",
+        "value": 12
+      }
+    },
+    {
+      "name": "flames are shorter in damp air",
+      "seconds": 4,
+      "setup": {
+        "wind": 0,
+        "gust": 0,
+        "spread": 12,
+        "sun": 0.2
+      },
+      "measure": "flameHeight",
+      "expect": {
+        "op": ">"
+      },
+      "compare": {
+        "setup": {
+          "wind": 0,
+          "gust": 0,
+          "spread": 1.5,
+          "sun": 0.2
+        }
+      }
+    },
+    {
+      "name": "flames lean downwind",
+      "seconds": 4,
+      "setup": {
+        "wind": 0.6,
+        "gust": 0,
+        "spread": 8,
+        "sun": 0.2
+      },
+      "measure": "leanX",
+      "expect": {
+        "op": ">",
+        "value": 6
+      }
+    },
+    {
+      "name": "throws embers",
+      "seconds": 6,
+      "setup": {
+        "wind": 0.3,
+        "gust": 0,
+        "spread": 8,
+        "sun": 0.2
+      },
+      "measure": "embers",
+      "expect": {
+        "op": ">=",
+        "value": 3
+      }
+    },
+    {
+      "name": "burns down when the fuel is spent",
+      "seconds": 40,
+      "setup": {
+        "wind": 0,
+        "gust": 0,
+        "spread": 8,
+        "sun": 0.2
+      },
+      "measure": "fuel",
+      "expect": {
+        "op": "<",
+        "value": 0.05
+      }
+    }
+  ]
+}

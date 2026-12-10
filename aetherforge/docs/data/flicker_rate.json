@@ -1,0 +1,193 @@
+{
+  "schema": "aetherforge.flicker-db",
+  "version": "0.1",
+  "updated": "2026-12-09",
+  "purpose": "Recorded flame flicker frequencies, with the conditions they were measured under. Used to set flicker in fire scripts. Each value states its evidence and how it was obtained.",
+  "units": {
+    "measured_hz": "Hz (cycles per second)",
+    "diameter_m": "m (pool or burner diameter)",
+    "gravity_ms2": "m/s^2"
+  },
+  "entries": [
+    {
+      "id": "nist-1979-buoyant",
+      "fuel": "not stated in the search summary",
+      "configuration": "purely buoyant diffusion flames (NIST report)",
+      "diameter_m": null,
+      "gravity_ms2": 9.81,
+      "measured_hz": 3.0,
+      "harmonics_hz": [],
+      "method": "dominant peak in measured flicker (per the summary)",
+      "source_url": "https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nbsir79-1910.pdf",
+      "source_status": "summary only; full report not read",
+      "evidence_label": "source-derived",
+      "status": "unverified",
+      "notes": "Summary says the 3 Hz peak is quite unequivocal for the sizes tested. Pool sizes not recorded here."
+    },
+    {
+      "id": "n-hexane-pool-4.6cm",
+      "fuel": "n-hexane",
+      "configuration": "pool fire",
+      "diameter_m": 0.046,
+      "gravity_ms2": 9.81,
+      "measured_hz": 3.0,
+      "harmonics_hz": [
+        9.0,
+        12.0
+      ],
+      "method": "spectral analysis of flicker",
+      "source_url": "https://www.sciencedirect.com/science/article/abs/pii/S0082078400806049",
+      "source_status": "summary only; attribution to this link not confirmed",
+      "evidence_label": "source-derived",
+      "status": "unverified",
+      "notes": "Fundamental near 3 Hz with harmonics at 9 and 12 Hz. Confirm which paper reported this before use."
+    },
+    {
+      "id": "pool-puffing-iafss",
+      "fuel": "not stated in the summary",
+      "configuration": "pool fire, puffing regime",
+      "diameter_m": null,
+      "gravity_ms2": 9.81,
+      "measured_hz": 7.1,
+      "harmonics_hz": [],
+      "method": "puffing frequency under the study's conditions",
+      "source_url": "https://publications.iafss.org/publications/fss/6/1137/view/fss_6-1137.pdf",
+      "source_status": "summary only",
+      "evidence_label": "source-derived",
+      "status": "unverified",
+      "notes": "Puffing is the pulsing of a pool fire. Its frequency is the same kind of quantity as flicker, but the conditions matter."
+    },
+    {
+      "id": "vortex-model-arxiv-1803.10400",
+      "fuel": "buoyant diffusion flames (pool and jet data, per the summary)",
+      "configuration": "toroidal vortex model",
+      "diameter_m": null,
+      "gravity_ms2": "varies",
+      "measured_hz": null,
+      "harmonics_hz": [],
+      "method": "scaling law f = 0.48 * sqrt(g/d); constant stated as matching earlier experiments",
+      "source_url": "https://arxiv.org/pdf/1803.10400",
+      "source_status": "abstract-level summary only",
+      "evidence_label": "source-derived",
+      "status": "unverified",
+      "notes": "Source of the scaling law used by the predictor. Confirm the constant and its range in the full paper."
+    },
+    {
+      "id": "review-general-10hz",
+      "fuel": "general",
+      "configuration": "diffusion and premixed flames, tall enough to oscillate",
+      "diameter_m": null,
+      "gravity_ms2": 9.81,
+      "measured_hz": 10.0,
+      "harmonics_hz": [],
+      "method": "general statement in a review summary",
+      "source_url": "https://arxiv.org/pdf/2208.09278",
+      "source_status": "summary only; source of the 10 Hz figure not confirmed",
+      "evidence_label": "assumed",
+      "status": "unverified",
+      "notes": "Order-of-magnitude figure only. Not used as a value."
+    },
+    {
+      "id": "clip-fireplace-as-played",
+      "fuel": "wood (domestic fireplace)",
+      "configuration": "close-up, slow-motion stock clip",
+      "diameter_m": null,
+      "gravity_ms2": 9.81,
+      "measured_hz": 1.17,
+      "harmonics_hz": [],
+      "method": "our measurement of flame top height, 30 fps, as played (slow-motion, real-time factor unknown)",
+      "source_url": "local upload: fireplace clip (Shutterstock, licence to be checked)",
+      "source_status": "our measurement",
+      "evidence_label": "observed",
+      "status": "not comparable until slow-motion factor is known",
+      "notes": "Dominant height rhythm 1.17 Hz; brightness rhythm about 0.7 Hz. Share of energy: 0.5-3 Hz 61%, 3-8 Hz 29%, 8-15 Hz 11%. Frame-to-frame height change median 10 px."
+    },
+    {
+      "id": "sample-estimate-0.1m",
+      "fuel": "none (sample)",
+      "configuration": "sample estimate for the fire script",
+      "diameter_m": 0.1,
+      "gravity_ms2": 9.81,
+      "measured_hz": 5.0,
+      "harmonics_hz": [],
+      "method": "SAMPLE: scaling law at 0.1 m, rounded. Not a measurement.",
+      "source_url": "none",
+      "source_status": "none",
+      "evidence_label": "sample",
+      "status": "SAMPLE - never use as real data",
+      "notes": "Placeholder so the process can run. Replace with measured records."
+    }
+  ],
+  "scaling_law": {
+    "formula": "f = c * sqrt(g / d)",
+    "c": 0.48,
+    "source": "https://arxiv.org/pdf/1803.10400",
+    "status": "unverified",
+    "valid_for": "buoyant diffusion flames as summarised; check the paper for range",
+    "label": "source-derived"
+  },
+  "influences": [
+    {
+      "factor": "fire size (diameter)",
+      "direction": "bigger fire = lower flicker frequency",
+      "evidence": "scaling law; supported by the summaries",
+      "label": "source-derived",
+      "status": "unverified"
+    },
+    {
+      "factor": "gravity",
+      "direction": "more gravity = higher frequency (sqrt relation); tested in reduced-gravity studies",
+      "evidence": "ScienceDirect study title: flickering frequencies under various gravity fields",
+      "label": "source-derived",
+      "status": "unverified"
+    },
+    {
+      "factor": "fuel type",
+      "direction": "unknown here; the hexane result is one data point",
+      "evidence": "n-hexane pool; no comparison data yet",
+      "label": "assumed",
+      "status": "needs research"
+    },
+    {
+      "factor": "flame configuration (free, wall, corner)",
+      "direction": "changes the frequency; the arXiv study covers wall and corner flames",
+      "evidence": "ResearchGate study title on free, wall and corner flames",
+      "label": "source-derived",
+      "status": "unverified"
+    },
+    {
+      "factor": "wind or cross-flow",
+      "direction": "unknown here; likely changes the vortex shedding",
+      "evidence": "none recorded yet",
+      "label": "assumed",
+      "status": "needs research"
+    },
+    {
+      "factor": "flame height",
+      "direction": "unknown here; tall flames oscillate more (per review summary)",
+      "evidence": "review summary",
+      "label": "assumed",
+      "status": "needs research"
+    },
+    {
+      "factor": "playback speed (slow motion)",
+      "direction": "lower apparent frequency by the slow-motion factor",
+      "evidence": "arithmetic; applies to any recorded clip",
+      "label": "calculated",
+      "status": "applies to clip measurements"
+    }
+  ],
+  "open_questions": [
+    "What are the diameters and fuels in the NIST and puffing studies?",
+    "How do wind and flame height change the frequency?",
+    "What slow-motion factor was the fireplace clip recorded at?"
+  ],
+  "labels_allowed": [
+    "source-derived",
+    "calculated",
+    "assumed",
+    "artistic",
+    "observed",
+    "sample"
+  ]
+}

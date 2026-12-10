@@ -1,0 +1,157 @@
+{
+  "schema": "aetherforge.script",
+  "version": "1.0",
+  "id": "element.smoke",
+  "name": "Smoke",
+  "revision": 1,
+  "status": "draft",
+  "type": "particles",
+  "description": "Smoke that rises with its heat, is carried and bent by the wind, slides over obstacles and hangs low in damp air.",
+  "author": "AetherForge",
+  "created": "2026-12-09",
+  "setup": {
+    "at": "smokeSource"
+  },
+  "senses": [
+    "wind",
+    "humidity"
+  ],
+  "writes": [
+    "smoke"
+  ],
+  "tendencies": {
+    "emitRate": {
+      "value": 38,
+      "label": "artistic"
+    },
+    "life": {
+      "value": 16,
+      "label": "artistic"
+    },
+    "size": {
+      "value": 8,
+      "label": "artistic"
+    },
+    "growth": {
+      "value": 1.4,
+      "label": "artistic"
+    },
+    "heat": {
+      "value": 1,
+      "label": "assumed"
+    },
+    "buoyancy": {
+      "value": 110,
+      "label": "artistic",
+      "note": "Boussinesq form a = g·ΔT/T, scaled to the scene"
+    },
+    "heatDecay": {
+      "value": 5,
+      "label": "assumed",
+      "note": "plume cools as it mixes"
+    },
+    "gravity": {
+      "value": 0,
+      "label": "assumed"
+    },
+    "followWind": {
+      "value": 0.9,
+      "label": "assumed"
+    },
+    "turbulence": {
+      "value": 35,
+      "label": "assumed"
+    },
+    "bounce": {
+      "value": 0.2,
+      "label": "artistic"
+    },
+    "density": {
+      "value": 0.07,
+      "label": "assumed"
+    },
+    "obscures": {
+      "value": 0.3,
+      "label": "assumed"
+    }
+  },
+  "reactions": [
+    {
+      "when": {
+        "sense": "humidity",
+        "above": 0.95
+      },
+      "change": {
+        "tendency": "heatDecay",
+        "times": 0.6
+      },
+      "label": "assumed",
+      "note": "in near-saturated air the plume loses its lift sooner and hangs low"
+    }
+  ],
+  "tests": [
+    {
+      "name": "rises in still air",
+      "seconds": 6,
+      "setup": {
+        "wind": 0,
+        "gust": 0,
+        "spread": 8,
+        "sun": 0.6
+      },
+      "measure": "meanHeight",
+      "expect": {
+        "op": ">",
+        "value": 60
+      }
+    },
+    {
+      "name": "is carried downwind",
+      "seconds": 6,
+      "setup": {
+        "wind": 0.6,
+        "gust": 0,
+        "spread": 8,
+        "sun": 0.6
+      },
+      "measure": "meanX",
+      "expect": {
+        "op": ">"
+      },
+      "compare": {
+        "setup": {
+          "wind": 0,
+          "gust": 0,
+          "spread": 8,
+          "sun": 0.6
+        }
+      }
+    },
+    {
+      "name": "hangs lower in damp air",
+      "seconds": 6,
+      "setup": {
+        "wind": 0,
+        "gust": 0,
+        "spread": 1.5,
+        "sun": 0.05
+      },
+      "measure": "meanHeight",
+      "expect": {
+        "op": "<"
+      },
+      "compare": {
+        "setup": {
+          "wind": 0,
+          "gust": 0,
+          "spread": 8,
+          "sun": 0.6
+        }
+      }
+    }
+  ],
+  "look": {
+    "draw": "puff",
+    "colour": "#8a8f96"
+  }
+}

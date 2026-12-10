@@ -1,0 +1,82 @@
+{
+  "schema": "aetherforge.script",
+  "version": "1.0",
+  "id": "force.gusty-wind",
+  "name": "Gusty wind",
+  "revision": 1,
+  "status": "draft",
+  "type": "force",
+  "description": "Ambient wind that is faster higher up, gusts in bursts, is sheltered behind obstacles and lifts over them.",
+  "author": "AetherForge",
+  "created": "2026-12-09",
+  "setup": {
+    "mode": "ambient"
+  },
+  "senses": [
+    "disturbance"
+  ],
+  "writes": [
+    "wind"
+  ],
+  "tendencies": {
+    "shearExponent": {
+      "value": 0.2,
+      "label": "assumed",
+      "note": "power-law wind profile u(h)=U·(h/h0)^a; open country is often quoted around 0.14, rougher ground higher"
+    },
+    "gustTime": {
+      "value": 2.5,
+      "label": "assumed",
+      "note": "correlation time of the Ornstein–Uhlenbeck gust process"
+    },
+    "gustAmount": {
+      "value": 1,
+      "label": "artistic"
+    },
+    "wakeLength": {
+      "value": 3,
+      "label": "artistic",
+      "note": "sheltered patch length in obstacle widths"
+    },
+    "wakeStrength": {
+      "value": 0.75,
+      "label": "assumed"
+    },
+    "liftOverObstacles": {
+      "value": 0.35,
+      "label": "artistic"
+    }
+  },
+  "reactions": [],
+  "tests": [
+    {
+      "name": "wind is slower in the sheltered patch behind the rock",
+      "seconds": 1,
+      "setup": {
+        "wind": 0.5,
+        "gust": 0
+      },
+      "measure": "wakeRatio",
+      "expect": {
+        "op": "<",
+        "value": 0.6
+      }
+    },
+    {
+      "name": "wind is faster higher up",
+      "seconds": 1,
+      "setup": {
+        "wind": 0.5,
+        "gust": 0
+      },
+      "measure": "windAt:300,100",
+      "expect": {
+        "op": ">",
+        "value": 100
+      }
+    }
+  ],
+  "look": {
+    "draw": "none"
+  }
+}

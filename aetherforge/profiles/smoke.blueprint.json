@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "0.1",
+  "id": "smoke.context-plume",
+  "name": "Smoke \u2014 Context-aware plume",
+  "entityType": "effect",
+  "autonomyTier": 2,
+  "decisionStrategy": "utility-selector",
+  "perceptionCapabilities": [
+    "airflow",
+    "thermal",
+    "confinement",
+    "opening",
+    "obstacles",
+    "energy"
+  ],
+  "behaviourIds": [
+    "expand",
+    "rise",
+    "drift",
+    "deflect",
+    "escape",
+    "confine",
+    "disperse"
+  ],
+  "simulationAdapter": "SmokeParticleAdapter",
+  "notes": "Example declarative blueprint descriptor. Runtime profile implementation currently lives in src/entities/smokeProfile.js."
+}

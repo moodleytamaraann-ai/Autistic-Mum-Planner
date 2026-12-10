@@ -1,0 +1,78 @@
+{
+  "schema": "aetherforge.script",
+  "version": "1.0",
+  "id": "element.mist",
+  "name": "Water mist",
+  "revision": 1,
+  "status": "draft",
+  "type": "volume",
+  "description": "Thin mist that forms only near water, where evaporation adds moisture, lifts slowly and clears quickly.",
+  "author": "AetherForge",
+  "created": "2026-12-09",
+  "setup": {
+    "mode": "near",
+    "at": "pond"
+  },
+  "senses": [
+    "temperature",
+    "humidity",
+    "wind",
+    "light"
+  ],
+  "writes": [
+    "mist"
+  ],
+  "tendencies": {
+    "condense": {
+      "value": 0.7,
+      "label": "assumed"
+    },
+    "evaporate": {
+      "value": 0.53,
+      "label": "assumed"
+    },
+    "sunBurnOff": {
+      "value": 0.16,
+      "label": "assumed"
+    },
+    "settle": {
+      "value": -6,
+      "label": "assumed",
+      "note": "negative = lifts"
+    },
+    "driftScale": {
+      "value": 0.25,
+      "label": "artistic"
+    },
+    "moistureBonus": {
+      "value": 2.5,
+      "label": "assumed",
+      "note": "evaporation from the water raises the local dew point"
+    },
+    "obscures": {
+      "value": 0.65,
+      "label": "assumed"
+    }
+  },
+  "reactions": [],
+  "tests": [
+    {
+      "name": "forms over and near the pond, not elsewhere",
+      "seconds": 40,
+      "setup": {
+        "spread": 3.5,
+        "sun": 0.3,
+        "wind": 0.05
+      },
+      "measure": "nearFraction:pond",
+      "expect": {
+        "op": ">",
+        "value": 0.8
+      }
+    }
+  ],
+  "look": {
+    "draw": "volume",
+    "colour": "#e6eef7"
+  }
+}

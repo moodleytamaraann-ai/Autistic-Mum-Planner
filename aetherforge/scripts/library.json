@@ -1,0 +1,20 @@
+{
+  "schema": "aetherforge.script-library",
+  "version": "1.0",
+  "showcase": [
+    "force.gusty-wind",
+    "element.smoke",
+    "creature.moth",
+    "object.leaves"
+  ],
+  "scripts": [
+    "creature.gecko",
+    "creature.moth",
+    "element.fire",
+    "element.fog",
+    "element.mist",
+    "element.smoke",
+    "force.gusty-wind",
+    "object.leaves"
+  ]
+}

@@ -1,0 +1,273 @@
+{
+  "schema": "aetherforge.script",
+  "version": "1.0",
+  "id": "creature.gecko",
+  "name": "Gecko",
+  "revision": 1,
+  "status": "draft",
+  "type": "creature",
+  "description": "A ground explorer that basks on warm stone, seeks shade in bright light, shelters from wind and threat, explores when calm and retreats from blasts.",
+  "author": "AetherForge",
+  "created": "2026-12-09",
+  "setup": {
+    "count": 1,
+    "locomotion": "ground",
+    "at": [
+      320,
+      512
+    ],
+    "spread": 0,
+    "traits": {
+      "caution": [
+        0.5,
+        0.5
+      ],
+      "reactivity": [
+        0.45,
+        0.45
+      ],
+      "curiosity": [
+        0.6,
+        0.6
+      ]
+    }
+  },
+  "senses": [
+    "temperature",
+    "light",
+    "wind",
+    "disturbance",
+    "smoke",
+    "visibility",
+    "near:shelter",
+    "near:warm",
+    "energy",
+    "threat"
+  ],
+  "writes": [],
+  "tendencies": {
+    "speed": {
+      "value": 55,
+      "label": "artistic"
+    },
+    "windDrag": {
+      "value": 0,
+      "label": "assumed"
+    },
+    "threatFromDisturbance": {
+      "value": 1,
+      "label": "assumed"
+    },
+    "threatFromSmoke": {
+      "value": 0.5,
+      "label": "assumed",
+      "note": "dense smoke counts as a threat signal"
+    },
+    "startleSensitisation": {
+      "value": 0.05,
+      "label": "assumed"
+    },
+    "minimumDwell": {
+      "value": 0.4,
+      "label": "assumed"
+    },
+    "decideEvery": {
+      "value": 0.2,
+      "label": "assumed"
+    },
+    "personalSpace": {
+      "value": 60,
+      "label": "assumed",
+      "note": "keeps a body length from other ground creatures"
+    }
+  },
+  "behaviours": [
+    {
+      "id": "bask",
+      "label": "BASK IN WARMTH",
+      "base": 0.12,
+      "terms": [
+        {
+          "input": "temperature",
+          "weight": 0.48
+        },
+        {
+          "input": "light",
+          "weight": 0.22
+        },
+        {
+          "input": "threat",
+          "weight": -0.28
+        }
+      ],
+      "move": {
+        "mode": "toward",
+        "target": "warm"
+      }
+    },
+    {
+      "id": "shade",
+      "label": "SEEK SHADE",
+      "base": 0.08,
+      "terms": [
+        {
+          "input": "light",
+          "weight": 0.58
+        },
+        {
+          "input": "temperature",
+          "invert": true,
+          "weight": 0.28
+        }
+      ],
+      "move": {
+        "mode": "toward",
+        "target": "rockShade"
+      }
+    },
+    {
+      "id": "shelter",
+      "label": "MOVE TO COVER",
+      "base": 0.05,
+      "terms": [
+        {
+          "input": "cover",
+          "weight": 0.45
+        },
+        {
+          "input": "risk",
+          "weight": 0.42
+        },
+        {
+          "input": "wind",
+          "weight": 0.18
+        },
+        {
+          "inputs": [
+            "wind",
+            "cover"
+          ],
+          "weight": -0.08
+        }
+      ],
+      "move": {
+        "mode": "toward",
+        "target": "shelter"
+      }
+    },
+    {
+      "id": "explore",
+      "label": "EXPLORE",
+      "base": 0.12,
+      "terms": [
+        {
+          "input": "energy",
+          "weight": 0.38
+        },
+        {
+          "input": "threat",
+          "invert": true,
+          "weight": 0.32
+        },
+        {
+          "input": "cover",
+          "invert": true,
+          "weight": 0.08
+        },
+        {
+          "input": "wind",
+          "weight": -0.1
+        },
+        {
+          "input": "disturbance",
+          "weight": -0.08
+        }
+      ],
+      "move": {
+        "mode": "wander"
+      }
+    },
+    {
+      "id": "observe",
+      "label": "PAUSE / OBSERVE",
+      "base": 0.1,
+      "terms": [
+        {
+          "input": "threat",
+          "weight": 0.22
+        },
+        {
+          "input": "energy",
+          "invert": true,
+          "weight": 0.26
+        },
+        {
+          "input": "disturbance",
+          "weight": 0.12
+        }
+      ],
+      "move": {
+        "mode": "hold"
+      }
+    },
+    {
+      "id": "retreat",
+      "label": "RETREAT FROM THREAT",
+      "base": 0.02,
+      "terms": [
+        {
+          "input": "risk",
+          "weight": 0.92
+        }
+      ],
+      "move": {
+        "mode": "away",
+        "speed": 2.2
+      }
+    }
+  ],
+  "reactions": [],
+  "tests": [
+    {
+      "name": "retreats from a blast beside it",
+      "seconds": 10,
+      "setup": {
+        "wind": 0.05,
+        "spread": 8,
+        "sun": 0.7
+      },
+      "events": [
+        {
+          "type": "blast",
+          "at": 7,
+          "where": "individual"
+        }
+      ],
+      "measure": "everChose:retreat",
+      "expect": {
+        "op": ">=",
+        "value": 1
+      }
+    },
+    {
+      "name": "heads for the shade of the rock in bright light",
+      "seconds": 14,
+      "setup": {
+        "wind": 0.05,
+        "gust": 0,
+        "spread": 8,
+        "sun": 0.95,
+        "temp": 14
+      },
+      "measure": "finalDistanceTo:rockShade",
+      "expect": {
+        "op": "<",
+        "value": 90
+      }
+    }
+  ],
+  "look": {
+    "draw": "gecko",
+    "colour": "#a8c879"
+  }
+}
