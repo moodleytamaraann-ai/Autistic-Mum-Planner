@@ -1973,7 +1973,7 @@
 
   // ../../../../../../home/user/Autistic-Mum-Planner/aetherforge/src/scripts/standard.js
   var SCHEMA = "aetherforge.script";
-  var SCHEMA_VERSION = "1.0";
+  var SCHEMA_VERSIONS = ["1.0", "1.1"];
   var LABELS = ["source-derived", "calculated", "assumed", "artistic", "sample"];
   var STATUSES = ["draft", "reviewed", "approved"];
   var SENSES = {
@@ -1986,6 +1986,9 @@
     disturbance: "blasts, impacts, sudden gusts nearby",
     threat: "per-creature danger estimate built from its threat weights",
     heat: "heat from fire and warm surfaces, 0 none to 1 very hot",
+    flameContact: "flames touching the part, 0 none to 1 fully engulfed (structures)",
+    emberLanding: "glowing embers landing on the part, 0 none to 1 many (structures)",
+    wetness: "how wet the part is, 0 dry to 1 soaked (a channel written by rain or sprinklers; 0 when none)",
     ground: "1 when touching the ground, else 0",
     energy: "creature energy store"
   };
@@ -2089,17 +2092,105 @@
         decideEvery: T("s", 0.05, 2, 0.2, "time between decisions"),
         personalSpace: T("px", 0, 200, 24, "distance it keeps from every other creature (no overlapping or merging)")
       }
-    }
+    },
+    structure: { tendencies: {}, meaning: "an entity made of parts with materials and states (fire spreads between parts)" }
   };
+  var STRUCTURE_STATE_KEYS = ["writes", "spawns", "look", "terminal"];
+  var STRUCTURE_PROPS = ["moistureContent", "ignitionHeat", "burnTime", "ashTime", "charRate", "stiffness"];
+  var STRUCTURE_LIMIT = 200;
   var METRICS = {
+    structure: ["partsInState", "partsBurning", "partsIgnited", "ignitedBefore", "baseBeforeTop", "baseIgnited", "swayRatio"],
     particles: ["meanHeight", "meanX", "count"],
     volume: ["total", "lowFraction", "nearFraction"],
     object: ["airborne", "meanHeight", "meanX", "burnt"],
     fire: ["fuel", "flameHeight", "embers", "leanX", "flameLengthM", "flameRenderPx", "flameTipPx", "flameTipRatio", "heatReleaseKW", "massLossRateNow", "heskestadValid"],
-    creature: ["everChose", "chosenNow", "finalDistanceTo"],
+    creature: ["everChose", "chosenNow", "finalDistanceTo", "inState", "everInState"],
     force: ["windAt", "wakeRatio"]
   };
   var FORBIDDEN_IN_CODE = ["window", "document", "fetch", "eval", "Function", "Math.random", "Date", "import", "globalThis", "XMLHttpRequest", "localStorage", "sessionStorage", "indexedDB", "WebSocket", "require", "process", "setTimeout", "setInterval"];
+  function validateStateMachine(s, E, Wn, mats) {
+    const states = s.states || {}, trs = Array.isArray(s.transitions) ? s.transitions : [], isStruct = s.type === "structure";
+    const stateNames = Object.keys(states);
+    if (!stateNames.length) E(isStruct ? 'A structure needs "states".' : '"states" is empty.');
+    stateNames.forEach((n) => {
+      const d = states[n] || {};
+      for (const k of Object.keys(d)) if (!STRUCTURE_STATE_KEYS.includes(k)) E(`State "${n}": unknown field "${k}". Use: ${STRUCTURE_STATE_KEYS.join(", ")}.`);
+      if (!isStruct && (d.writes || d.spawns)) E(`State "${n}": creature states cannot write or spawn yet. Only "look" and "terminal".`);
+      for (const k of Object.keys(d.writes || {})) {
+        if (!ident(k)) E(`State "${n}": writes "${k}" is not a valid channel name.`);
+        else if (!(s.writes || []).includes(k)) E(`State "${n}" writes "${k}" but it is not in the script's "writes" list.`);
+        if (!isNum(d.writes[k]) || d.writes[k] < 0 || d.writes[k] > 1) E(`State "${n}": writes "${k}" must be a number from 0 to 1.`);
+      }
+      if (d.spawns && d.spawns.embers) {
+        const e = d.spawns.embers;
+        if (!isNum(e.rate) || e.rate < 0 || e.rate > 20) E(`State "${n}": embers rate must be from 0 to 20 per second.`);
+        if (!LABELS.includes(e.label)) E(`State "${n}": embers need an evidence "label".`);
+      }
+    });
+    if (!(s.initialState in states)) E('"initialState" must name a defined state.');
+    const sensesList = s.senses || [], condErrs = [];
+    const senseAllowed = (n) => sensesList.includes(n) || !isStruct && (n in DERIVED || n === "threat" || n === "disturbance");
+    const checkCond = (c, where) => {
+      if (!c || typeof c !== "object") {
+        condErrs.push(`${where}: a condition must be an object.`);
+        return;
+      }
+      if (c.any || c.all) {
+        const arr = c.any || c.all;
+        if (!Array.isArray(arr) || !arr.length) condErrs.push(`${where}: "any"/"all" needs a list.`);
+        else arr.forEach((x) => checkCond(x, where));
+        return;
+      }
+      if (c.elapsedInState) {
+        const e = c.elapsedInState;
+        if (!(isNum(e.atLeast) ^ typeof e.atLeastMaterial === "string")) condErrs.push(`${where}: elapsedInState needs exactly one of "atLeast" (seconds) or "atLeastMaterial".`);
+        if (typeof e.atLeastMaterial === "string") {
+          if (!mats) condErrs.push(`${where}: "atLeastMaterial" needs materials, which only structures have.`);
+          else if (!STRUCTURE_PROPS.includes(e.atLeastMaterial)) condErrs.push(`${where}: "${e.atLeastMaterial}" is not a material property.`);
+          else for (const [mn, m] of Object.entries(mats)) if (!(e.atLeastMaterial in (m || {}))) condErrs.push(`${where}: material "${mn}" does not define "${e.atLeastMaterial}".`);
+        }
+        return;
+      }
+      if (!c.sense || !senseAllowed(c.sense)) {
+        condErrs.push(`${where}: "${c.sense}" is not in the script's senses list.`);
+        return;
+      }
+      const lim = [isNum(c.above), isNum(c.below), typeof c.aboveMaterial === "string", typeof c.belowMaterial === "string"].filter(Boolean).length;
+      if (lim !== 1) condErrs.push(`${where}: give exactly one of above, below, aboveMaterial or belowMaterial.`);
+      for (const k of ["aboveMaterial", "belowMaterial"]) if (typeof c[k] === "string") {
+        if (!mats) {
+          condErrs.push(`${where}: "${k}" needs materials, which only structures have.`);
+          continue;
+        }
+        if (!STRUCTURE_PROPS.includes(c[k])) condErrs.push(`${where}: "${c[k]}" is not a material property. Use: ${STRUCTURE_PROPS.join(", ")}.`);
+        for (const [mn, m] of Object.entries(mats)) if (!(c[k] in (m || {}))) condErrs.push(`${where}: material "${mn}" does not define "${c[k]}".`);
+      }
+    };
+    trs.forEach((t, i) => {
+      const w = `Transition ${i + 1}`;
+      if (!(t.from in states)) E(`${w}: "from" ${t.from} is not a defined state.`);
+      if (!(t.to in states)) E(`${w}: "to" ${t.to} is not a defined state.`);
+      if (!LABELS.includes(t.label)) E(`${w} needs an evidence "label".`);
+      if (t.when && t.when.for !== void 0 && !(isNum(t.when.for) && t.when.for >= 0)) E(`${w}: "when.for" must be seconds, 0 or more.`);
+      checkCond(t.when, w);
+    });
+    condErrs.forEach((m) => E(m));
+    const seen = /* @__PURE__ */ new Set([s.initialState]);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const t of trs) if (seen.has(t.from) && !seen.has(t.to) && t.to in states) {
+        seen.add(t.to);
+        grew = true;
+      }
+    }
+    stateNames.forEach((n) => {
+      if (!seen.has(n)) E(`State "${n}" can never be reached from "${s.initialState}".`);
+    });
+    stateNames.forEach((n) => {
+      if (!states[n].terminal && !trs.some((t) => t.from === n)) Wn(`State "${n}" has no way out and is not marked "terminal".`);
+    });
+  }
   var isNum = (v) => typeof v === "number" && Number.isFinite(v);
   var ident = (s) => typeof s === "string" && /^[a-z][a-z0-9_-]*$/i.test(s);
   function validateScript(s, { channels = [] } = {}) {
@@ -2107,7 +2198,8 @@
     const E = (m) => errors.push(m), Wn = (m) => warnings.push(m);
     if (!s || typeof s !== "object" || Array.isArray(s)) return { valid: false, errors: ["The script is not a JSON object."], warnings };
     if (s.schema !== SCHEMA) E(`"schema" must be "${SCHEMA}".`);
-    if (s.version !== SCHEMA_VERSION) E(`"version" must be "${SCHEMA_VERSION}" (this validator understands v${SCHEMA_VERSION}).`);
+    if (!SCHEMA_VERSIONS.includes(s.version)) E(`"version" must be one of: ${SCHEMA_VERSIONS.join(", ")} (this validator understands v${SCHEMA_VERSIONS.join(" and v")}).`);
+    if (s.type === "structure" && s.version !== "1.1") E('A structure needs "version": "1.1".');
     if (typeof s.id !== "string" || !/^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/.test(s.id)) E('"id" must look like "group.name" in lower case, for example "creature.moth".');
     if (!s.name || typeof s.name !== "string") E('Give the script a "name".');
     if (!Number.isInteger(s.revision) || s.revision < 1) E('"revision" must be a whole number starting at 1.');
@@ -2150,6 +2242,62 @@
         if (!Array.isArray(r) || r.length !== 2 || !r.every(isNum) || r[0] > r[1] || r[0] < 0 || r[1] > 1) E(`Trait "${k}" needs a range [low, high] between 0 and 1.`);
       }
     }
+    if (s.type === "structure") {
+      const mats = s.materials || {}, parts = Array.isArray(s.parts) ? s.parts : [], states = s.states || {}, trs = Array.isArray(s.transitions) ? s.transitions : [];
+      if (!(Array.isArray(st.at) && st.at.length === 2 && st.at.every(isNum))) E('A structure needs "setup.at": [x, y] where it stands.');
+      if (st.partLimit !== void 0 && !(Number.isInteger(st.partLimit) && st.partLimit >= 1 && st.partLimit <= STRUCTURE_LIMIT)) E(`"setup.partLimit" must be a whole number from 1 to ${STRUCTURE_LIMIT}.`);
+      if (!Object.keys(mats).length) E('A structure needs "materials" (named property sets).');
+      for (const [mn, m] of Object.entries(mats)) {
+        if (!ident(mn)) E(`Material name "${mn}" must be letters, numbers, - or _.`);
+        for (const [k, p] of Object.entries(m || {})) {
+          if (!p || !isNum(p.value)) {
+            E(`Material "${mn}" property "${k}" needs a numeric "value".`);
+            continue;
+          }
+          if (!LABELS.includes(p.label)) E(`Material "${mn}" property "${k}" needs an evidence "label": ${LABELS.join(", ")}.`);
+          if (p.label === "sample" && p.source) E(`Material "${mn}" property "${k}" is a sample and must not carry a source.`);
+          if (p.label === "source-derived" && !(p.source && (p.source.citation || p.source.kcsItem))) E(`Material "${mn}" property "${k}" is labelled source-derived but has no source.`);
+        }
+      }
+      if (!parts.length) E('A structure needs "parts".');
+      const partIds = /* @__PURE__ */ new Set();
+      let total = 0;
+      parts.forEach((p, i) => {
+        const n = `Part ${p && p.id ? '"' + p.id + '"' : i + 1}`;
+        if (!ident(p.id)) E(`${n}: needs an "id" (letters, numbers, - or _).`);
+        else if (partIds.has(p.id)) E(`${n}: the id is used twice.`);
+        partIds.add(p.id);
+        if (!Number.isInteger(p.count) || p.count < 1) E(`${n}: "count" must be a whole number of 1 or more.`);
+        else total += p.count;
+        if (!(p.material in mats)) E(`${n}: material "${p.material}" is not defined in "materials".`);
+      });
+      parts.forEach((p, i) => {
+        if (p.attachedTo !== void 0 && !partIds.has(p.attachedTo)) E(`Part "${p.id}": attachedTo "${p.attachedTo}" is not a part.`);
+      });
+      parts.forEach((p) => {
+        const seen = /* @__PURE__ */ new Set();
+        let c = p;
+        while (c && c.attachedTo !== void 0) {
+          if (seen.has(c.id)) {
+            E(`Part "${p.id}": attachedTo forms a loop.`);
+            break;
+          }
+          seen.add(c.id);
+          c = parts.find((x) => x.id === c.attachedTo);
+        }
+      });
+      if (total > (st.partLimit ?? STRUCTURE_LIMIT)) E(`The parts add up to ${total}, more than the limit of ${st.partLimit ?? STRUCTURE_LIMIT}.`);
+      validateStateMachine(s, E, Wn, mats);
+      if (Object.keys(s.tendencies || {}).length) E('A structure has no tendencies. Put its numbers in "materials".');
+      if (s.behaviours) E('A structure has no "behaviours". Use "states" and "transitions".');
+    }
+    if (s.type !== "structure" && (s.states || s.transitions || s.initialState)) {
+      if (s.type !== "creature") E("States are supported on structures and creatures so far.");
+      else {
+        if (s.version !== "1.1") E('A creature with states needs "version": "1.1".');
+        validateStateMachine(s, E, Wn, null);
+      }
+    }
     const td = s.tendencies || {};
     if (typeof td !== "object" || Array.isArray(td)) E('"tendencies" must be an object.');
     for (const [k, t] of Object.entries(td)) {
@@ -2174,7 +2322,10 @@
       if (!r.when || !senseOk(r.when.sense)) E(`${n}: "when.sense" must be something it can sense.`);
       else if (!(s.senses || []).includes(r.when.sense) && !(r.when.sense in DERIVED)) E(`${n} reacts to "${r.when.sense}" but "${r.when.sense}" is not in its senses list.`);
       if (r.when && !(isNum(r.when.above) ^ isNum(r.when.below))) E(`${n}: give exactly one of "when.above" or "when.below".`);
-      if (!r.change || !type.tendencies[r.change.tendency]) E(`${n}: "change.tendency" must be one of this engine's tendencies.`);
+      if (s.type === "structure") {
+        if (!r.change || !STRUCTURE_PROPS.includes(r.change.tendency)) E(`${n}: "change.tendency" must be a material property: ${STRUCTURE_PROPS.join(", ")}.`);
+        if (r.change && r.change.material !== void 0 && r.change.material !== "*" && !(r.change.material in (s.materials || {}))) E(`${n}: material "${r.change.material}" is not defined.`);
+      } else if (!r.change || !type.tendencies[r.change.tendency]) E(`${n}: "change.tendency" must be one of this engine's tendencies.`);
       if (r.change && !(isNum(r.change.times) ^ isNum(r.change.plus))) E(`${n}: give exactly one of "change.times" or "change.plus".`);
       if (!LABELS.includes(r.label)) E(`${n} needs an evidence "label".`);
     });
@@ -2194,6 +2345,10 @@
             const ins = t.inputs || (t.input ? [t.input] : []);
             if (!ins.length) E(`${n}, term ${j + 1}: needs "input" or "inputs".`);
             ins.forEach((x) => {
+              if (/^state:/.test(x)) {
+                if (!(s.states && x.slice(6) in s.states)) E(`${n}, term ${j + 1}: "${x}" names a state the script does not define.`);
+                return;
+              }
               if (!senseOk(x)) E(`${n}, term ${j + 1}: "${x}" is not something it can sense or a trait.`);
               else if (!(x in DERIVED) && !TRAITS.includes(x) && !(s.senses || []).includes(x)) E(`${n}, term ${j + 1} uses "${x}" but it is not in the senses list.`);
             });
@@ -2214,7 +2369,13 @@
       const [metric] = String(t.measure || "").split(":");
       if (!METRICS[s.type].includes(metric)) E(`${n}: "measure" must be one of: ${METRICS[s.type].join(", ")} (some take ":argument").`);
       const ex = t.expect || {};
-      if (![">", "<", ">=", "<="].includes(ex.op)) E(`${n}: "expect.op" must be >, <, >= or <=.`);
+      if (![">", "<", ">=", "<=", "=="].includes(ex.op)) E(`${n}: "expect.op" must be >, <, >=, <= or ==.`);
+      if (t.structureAt !== void 0 && !(s.type === "structure" && Array.isArray(t.structureAt) && t.structureAt.length === 2 && t.structureAt.every(isNum))) E(`${n}: "structureAt" is [x, y] and only for a structure.`);
+      if (s.type === "structure") {
+        const a = String(t.measure || "").split(":");
+        const need = { partsInState: 3, partsBurning: 1, partsIgnited: 1, ignitedBefore: 3, baseBeforeTop: 2, baseIgnited: 2, swayRatio: 3 }[a[0]];
+        if (need && a.length !== need) E(`${n}: measure "${a[0]}" needs ${need - 1} argument${need - 1 === 1 ? "" : "s"} like ${a[0]}${":x".repeat(need - 1)}.`);
+      }
       if (!isNum(ex.value) && !t.compare) E(`${n}: give "expect.value", or a "compare" setup to compare against.`);
       if (t.with !== void 0 && (!Array.isArray(t.with) || !t.with.every((x) => typeof x === "string"))) E(`${n}: "with" must be a list of script ids to include in the test.`);
       (t.events || []).forEach((ev) => {
@@ -2516,7 +2677,7 @@
       this.gustBoost *= Math.exp(-DT / 2.2);
       this.blasts = this.blasts.filter((b) => this.t - b.t0 < 6);
       for (const [, ch] of this.channels) if (!ch.persistent) ch.grid.fill(0);
-      for (const order of ["force", "particles", "fire", "volume", "object", "creature"]) for (const inst of this.instances) if (inst.script.type === order && inst.enabled) {
+      for (const order of ["force", "particles", "fire", "structure", "volume", "object", "creature"]) for (const inst of this.instances) if (inst.script.type === order && inst.enabled) {
         inst.step(DT);
         inst.runCode && inst.runCode(DT);
       }
@@ -2584,7 +2745,7 @@
     }
   }
   function createInstance(script, world, opts) {
-    const make = { force: ForceEngine, particles: ParticleEngine, fire: FireEngine, volume: VolumeEngine, object: ObjectEngine, creature: CreatureEngine }[script.type];
+    const make = { force: ForceEngine, particles: ParticleEngine, fire: FireEngine, structure: StructureEngine, volume: VolumeEngine, object: ObjectEngine, creature: CreatureEngine }[script.type];
     const inst = new make(script, world, mulberry32(strHash(world.seed + "|" + script.id + "|" + (opts.index || 0))));
     inst.enabled = opts.enabled !== false;
     inst.mix = opts.mix ?? 1;
@@ -2616,6 +2777,33 @@
       }
     };
   }
+  var WIND_CONST = {
+    fullWindSpeed: 220,
+    // ASSUMED: simulation px/s at wind control = 1 (Register V035; not m/s)
+    gustNoise: 0.45,
+    // ASSUMED: strength of the random gust term
+    gustMin: -0.7,
+    gustMax: 1.2,
+    // ASSUMED: limits of the gust factor
+    profileRefHeight: 150,
+    // ASSUMED: height (sim units) where the wind profile equals 1
+    profileMin: 0.18,
+    profileMax: 1.25,
+    // ASSUMED: limits of the height profile
+    columnReach: 420,
+    // ARTISTIC: height (sim units) above which a rising/sinking column has no effect
+    columnSpin: 0.2,
+    // ARTISTIC: sideways pull of a column relative to its vertical speed
+    columnBaseHeight: 60,
+    // ARTISTIC: height below which the column pulls sideways
+    wakeTopMargin: 40,
+    // ARTISTIC: how far above an obstacle the wake still acts (sim units)
+    liftZoneBefore: -20,
+    liftZoneAfter: 10,
+    liftZoneTop: 5,
+    liftZoneHeight: 70
+    // ARTISTIC: where wind lifts over an obstacle
+  };
   var ForceEngine = class {
     constructor(script, world, rng) {
       this.script = script;
@@ -2631,8 +2819,8 @@
     }
     step(dt) {
       const T2 = this.base, c = this.world.ctl;
-      this.g += -this.g / T2.gustTime * dt + Math.sqrt(dt) * this.gauss() * 0.45 * c.gust * T2.gustAmount;
-      this.g = clamp(this.g, -0.7, 1.2);
+      this.g += -this.g / T2.gustTime * dt + Math.sqrt(dt) * this.gauss() * WIND_CONST.gustNoise * c.gust * T2.gustAmount;
+      this.g = clamp(this.g, WIND_CONST.gustMin, WIND_CONST.gustMax);
     }
     windAt(x, y) {
       if (!this.enabled) return [0, 0];
@@ -2641,17 +2829,17 @@
         const at = this.script.setup.at ? pointOf(this.world, this.script.setup.at) : { x: this.script.setup.x };
         const dx = (x - at.x) / T2.columnRadius;
         const h2 = GROUND - y;
-        if (h2 < 0 || h2 > 420) return [0, 0];
-        return [-dx * 0.2 * Math.abs(T2.columnSpeed) * Math.exp(-dx * dx) * (h2 < 60 ? 1 : 0), -T2.columnSpeed * Math.exp(-dx * dx)];
+        if (h2 < 0 || h2 > WIND_CONST.columnReach) return [0, 0];
+        return [-dx * WIND_CONST.columnSpin * Math.abs(T2.columnSpeed) * Math.exp(-dx * dx) * (h2 < WIND_CONST.columnBaseHeight ? 1 : 0), -T2.columnSpeed * Math.exp(-dx * dx)];
       }
       const h = Math.max(1, GROUND - y);
-      const profile = clamp(Math.pow(h / 150, T2.shearExponent), 0.18, 1.25);
-      let u = c.dir * c.wind * 220 * profile * (1 + this.g + this.world.gustBoost), v = 0;
+      const profile = clamp(Math.pow(h / WIND_CONST.profileRefHeight, T2.shearExponent), WIND_CONST.profileMin, WIND_CONST.profileMax);
+      let u = c.dir * c.wind * WIND_CONST.fullWindSpeed * profile * (1 + this.g + this.world.gustBoost), v = 0;
       for (const o of this.world.obstacles) {
         const top = GROUND - o.h, len = o.w * T2.wakeLength, down = c.dir >= 0 ? x - (o.x + o.w) : o.x - x;
-        if (len > 0 && down > 0 && down < len && y > top - 40) u *= 1 - T2.wakeStrength + T2.wakeStrength * (down / len);
+        if (len > 0 && down > 0 && down < len && y > top - WIND_CONST.wakeTopMargin) u *= 1 - T2.wakeStrength + T2.wakeStrength * (down / len);
         const over = c.dir >= 0 ? x - o.x : o.x + o.w - x;
-        if (over > -20 && over < o.w + 10 && y < top + 5 && y > top - 70) v -= T2.liftOverObstacles * Math.abs(u);
+        if (over > WIND_CONST.liftZoneBefore && over < o.w + WIND_CONST.liftZoneAfter && y < top + WIND_CONST.liftZoneTop && y > top - WIND_CONST.liftZoneHeight) v -= T2.liftOverObstacles * Math.abs(u);
       }
       const m = this.mix ?? 1;
       return [u * m, v * m];
@@ -2676,6 +2864,39 @@
       return { gust: +this.g.toFixed(2), mode: this.mode };
     }
   };
+  var PARTICLE_CONST = {
+    emitCap: 1200,
+    emitBacklogCap: 3,
+    // CONTROL: most parcels alive, and the most emissions carried over a step
+    spawnSpreadX: 8,
+    // ARTISTIC: sideways scatter of a new parcel (sim units)
+    spawnSpeedX: 20,
+    // ARTISTIC: sideways speed scatter of a new parcel
+    spawnRise: 30,
+    spawnRiseScatter: 30,
+    // ARTISTIC: starting upward speed of a new parcel
+    sizeBase: 0.7,
+    sizeScatter: 0.6,
+    // ARTISTIC: size scatter of a new parcel
+    turbulenceX: 1.1,
+    turbulenceY: 0.85,
+    // ASSUMED: sideways and vertical share of the turbulence term
+    edgeMargin: 40,
+    // CONTROL: parcels are removed this far outside the scene
+    groundDrag: 0.96,
+    // ASSUMED: sideways speed kept when a parcel touches the ground
+    obstacleTopBand: 14,
+    obstacleTopBounce: 0.3,
+    obstacleSideBounce: 0.2,
+    // ASSUMED: parcel response to an obstacle
+    pathFlowBase: 85,
+    pathFlowTurbulence: 0.5,
+    pathGuide: 1.8,
+    pathPull: 0.45,
+    pathPullAge: 0.15,
+    pathRiseShare: 0.7
+    // ARTISTIC: how a drawn path steers parcels
+  };
   var ParticleEngine = class {
     constructor(script, world, rng) {
       this.script = script;
@@ -2698,25 +2919,25 @@
       }
       const src = this.src;
       this.acc += T2.emitRate * dt * (this.mix ?? 1);
-      while (this.acc >= 1 && this.p.length < 1200) {
+      while (this.acc >= 1 && this.p.length < PARTICLE_CONST.emitCap) {
         this.acc--;
-        this.p.push({ x: src.x + (R() - 0.5) * 8, y: src.y, vx: (R() - 0.5) * 20, vy: T2.gravity > 0 ? 0 : -30 - R() * 30, th: T2.heat, age: 0, size: T2.size * (0.7 + R() * 0.6) });
+        this.p.push({ x: src.x + (R() - 0.5) * PARTICLE_CONST.spawnSpreadX, y: src.y, vx: (R() - 0.5) * PARTICLE_CONST.spawnSpeedX, vy: T2.gravity > 0 ? 0 : -PARTICLE_CONST.spawnRise - R() * PARTICLE_CONST.spawnRiseScatter, th: T2.heat, age: 0, size: T2.size * (PARTICLE_CONST.sizeBase + R() * PARTICLE_CONST.sizeScatter) });
       }
-      this.acc = Math.min(this.acc, 3);
+      this.acc = Math.min(this.acc, PARTICLE_CONST.emitBacklogCap);
       const sense = (p) => (n) => n === "humidity" ? w.relHumidity(p.x, p.y) : senseAt(w, p.x, p.y, n);
       const hasR = (this.script.reactions || []).length > 0;
       for (let n = this.p.length - 1; n >= 0; n--) {
         const p = this.p[n];
         p.age += dt;
-        if (p.age > T2.life || p.x < -40 || p.x > W + 40 || p.y < -40) {
+        if (p.age > T2.life || p.x < -PARTICLE_CONST.edgeMargin || p.x > W + PARTICLE_CONST.edgeMargin || p.y < -PARTICLE_CONST.edgeMargin) {
           this.p.splice(n, 1);
           continue;
         }
         const eff = (k) => hasR ? applyReactions(this.script, T2, k, sense(p)) : T2[k];
         const [wu, wv] = w.wind(p.x, p.y), fw = eff("followWind");
         p.th *= Math.exp(-dt / Math.max(0.05, eff("heatDecay")));
-        p.vx += (wu - p.vx) * (dt / fw) + (R() - 0.5) * T2.turbulence * 1.1 * dt;
-        p.vy += (wv - p.vy) * (dt / fw) - eff("buoyancy") * p.th * dt + T2.gravity * dt + (R() - 0.5) * T2.turbulence * 0.85 * dt;
+        p.vx += (wu - p.vx) * (dt / fw) + (R() - 0.5) * T2.turbulence * PARTICLE_CONST.turbulenceX * dt;
+        p.vy += (wv - p.vy) * (dt / fw) - eff("buoyancy") * p.th * dt + T2.gravity * dt + (R() - 0.5) * T2.turbulence * PARTICLE_CONST.turbulenceY * dt;
         if (P && P.points.length > 1 && p.seg !== -1) {
           const pts = P.points;
           let best = null, bd = 1e9, bs = p.seg || 0;
@@ -2734,9 +2955,9 @@
             p.seg = bs;
             if (bs === pts.length - 2 && best.u >= 0.999) p.seg = -1;
             else {
-              const tx = best.ex / best.L, ty = best.ey / best.L, flow = 85 + T2.turbulence * 0.5, guide = 1.8 * dt, pull = 0.45 / (1 + p.age * 0.15);
+              const tx = best.ex / best.L, ty = best.ey / best.L, flow = PARTICLE_CONST.pathFlowBase + T2.turbulence * PARTICLE_CONST.pathFlowTurbulence, guide = PARTICLE_CONST.pathGuide * dt, pull = PARTICLE_CONST.pathPull / (1 + p.age * PARTICLE_CONST.pathPullAge);
               p.vx += (tx * flow + (best.cx - p.x) * pull - p.vx) * guide;
-              p.vy += (ty * flow + (best.cy - p.y) * pull - p.vy) * guide + eff("buoyancy") * p.th * dt * 0.7;
+              p.vy += (ty * flow + (best.cy - p.y) * pull - p.vy) * guide + eff("buoyancy") * p.th * dt * PARTICLE_CONST.pathRiseShare;
             }
           }
         }
@@ -2745,15 +2966,15 @@
         if (p.y > GROUND - 2) {
           p.y = GROUND - 2;
           p.vy = -Math.abs(p.vy) * T2.bounce;
-          p.vx *= 0.96;
+          p.vx *= PARTICLE_CONST.groundDrag;
         }
         for (const o of w.obstacles) if (p.x > o.x && p.x < o.x + o.w && p.y > GROUND - o.h) {
-          if (p.y - (GROUND - o.h) < 14) {
+          if (p.y - (GROUND - o.h) < PARTICLE_CONST.obstacleTopBand) {
             p.y = GROUND - o.h - 1;
-            p.vy = -Math.abs(p.vy) * 0.3;
+            p.vy = -Math.abs(p.vy) * PARTICLE_CONST.obstacleTopBounce;
           } else {
             p.x = p.vx > 0 ? o.x - 1 : o.x + o.w + 1;
-            p.vx *= -0.2;
+            p.vx *= -PARTICLE_CONST.obstacleSideBounce;
           }
         }
         const [i, j] = w.cellOf(p.x, p.y);
@@ -2781,6 +3002,14 @@
       return { parcels: this.p.length, channel: this.chName };
     }
   };
+  var VOLUME_CONST = {
+    nearInfluenceMin: 0.15,
+    // ASSUMED: below this influence a "near" volume (mist over a pond) fades away
+    nearEvaporateExtra: 0.1,
+    // ASSUMED: extra evaporation rate outside the influence
+    smoothing: 0.036
+    // ARTISTIC: share of neighbour averaging per step (numerical smoothing)
+  };
   var VolumeEngine = class {
     constructor(script, world, rng) {
       this.script = script;
@@ -2804,8 +3033,8 @@
           continue;
         }
         const inf = this.mode === "near" ? w.influence(this.at, x, y) : 1;
-        if (this.mode === "near" && inf < 0.15) {
-          G[k] -= G[k] * (T2.evaporate + 0.1) * dt;
+        if (this.mode === "near" && inf < VOLUME_CONST.nearInfluenceMin) {
+          G[k] -= G[k] * (T2.evaporate + VOLUME_CONST.nearEvaporateExtra) * dt;
           continue;
         }
         const RH = w.relHumidity(x, y, T2.moistureBonus * (this.mode === "near" ? inf : 0));
@@ -2823,7 +3052,7 @@
         const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0;
         const val = (g(x0, y0) * (1 - fx) + g(x0 + 1, y0) * fx) * (1 - fy) + (g(x0, y0 + 1) * (1 - fx) + g(x0 + 1, y0 + 1) * fx) * fy;
         const nb = (g(i - 1, j) + g(i + 1, j) + g(i, j - 1) + g(i, j + 1)) / 4;
-        out[j * GW + i] = val + (nb - val) * 0.036;
+        out[j * GW + i] = val + (nb - val) * VOLUME_CONST.smoothing;
       }
       G.set(out);
     }
@@ -2931,6 +3160,247 @@
     }
     inspect() {
       return { bodies: this.bodies.length, airborne: this.metric("airborne") };
+    }
+  };
+  function stateCond(c, ctx, carrier) {
+    if (c.any) return c.any.some((x2) => stateCond(x2, ctx, carrier));
+    if (c.all) return c.all.every((x2) => stateCond(x2, ctx, carrier));
+    if (c.elapsedInState) {
+      const e = c.elapsedInState;
+      return carrier.tIn >= (Object.prototype.hasOwnProperty.call(e, "atLeast") ? e.atLeast : ctx.prop(e.atLeastMaterial));
+    }
+    const x = ctx.sense(c.sense), has = (k) => Object.prototype.hasOwnProperty.call(c, k);
+    if (has("above")) return x > c.above;
+    if (has("below")) return x < c.below;
+    if (has("aboveMaterial")) return x > ctx.prop(c.aboveMaterial);
+    return x < ctx.prop(c.belowMaterial);
+  }
+  function stateNext(carrier, transitions, dt, ctx) {
+    carrier.tIn += dt;
+    for (let i = 0; i < transitions.length; i++) {
+      const t = transitions[i];
+      if (t.from !== carrier.state) continue;
+      const on = stateCond(t.when, ctx, carrier);
+      carrier.holds[i] = on ? (carrier.holds[i] || 0) + dt : 0;
+      if (on && carrier.holds[i] >= (t.when.for || 0)) return t.to;
+    }
+    return null;
+  }
+  function stateApply(carrier, to) {
+    if (to && to !== carrier.state) {
+      carrier.state = to;
+      carrier.tIn = 0;
+      carrier.holds = [];
+      return true;
+    }
+    return false;
+  }
+  var STRUCT_CONST = {
+    heatReach: 2.5,
+    // ASSUMED: a burning part's heat reaches this many part radii
+    contactRange: 6,
+    // ASSUMED: sim units beyond touching at which a flaming neighbour counts as flame contact
+    smokePaint: 0.03,
+    // ARTISTIC: converts a state's smoke output (0 to 1) to a paint value
+    emberCap: 200,
+    // CONTROL: most embers alive per structure
+    emberRiseMin: 40,
+    emberRiseRange: 60,
+    emberDrift: 0.35,
+    emberFall: 25,
+    emberCool: 2.5,
+    emberHeat: 0.6,
+    emberPaintRadius: 14,
+    // ASSUMED: same ember motion as the fire engine
+    layoutBranchSide: 0.8,
+    layoutBranchLift: 0.4
+    // ARTISTIC: how branches sit on the trunk
+  };
+  var hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  var StructureEngine = class {
+    constructor(script, world, rng) {
+      this.script = script;
+      this.world = world;
+      this.rng = rng;
+      this.base = {};
+      const s = script.setup, mats = script.materials, R = rng, parts = [];
+      const [ax, ay] = s.at, H2 = s.layout && s.layout.trunkHeight || 150;
+      const byKind = {};
+      const order = script.parts;
+      for (const kind of order) {
+        byKind[kind.id] = [];
+        for (let k = 0; k < kind.count; k++) {
+          const parent = kind.attachedTo ? byKind[kind.attachedTo][k % byKind[kind.attachedTo].length] : null;
+          let x, y, r;
+          if (!parent) {
+            const segH = H2 / kind.count;
+            x = ax;
+            y = ay - segH * (k + 0.5);
+            r = clamp(segH * 0.5, 10, 22);
+          } else if (parent.kind === "trunk" || parent.root) {
+            const frac = 0.35 + 0.6 * (k + 0.5) / kind.count, side = k % 2 ? 1 : -1, L = 40 + R() * 30;
+            x = ax + side * L * STRUCT_CONST.layoutBranchSide;
+            y = ay - H2 * frac - L * STRUCT_CONST.layoutBranchLift;
+            r = 12;
+          } else {
+            const side = (k % 2 ? 1 : -1) * (6 + R() * 14);
+            x = parent.x + side;
+            y = parent.y - 6 - R() * 10;
+            r = parent.kind === "branch" ? 9 : 12;
+          }
+          const p = { id: kind.id, kind: kind.kind, material: kind.material, idx: k, x, y, r, parent: parent ? parent.n : -1, root: !parent, state: script.initialState, tIn: 0, holds: [], ignitedAt: null, sway: 0, n: parts.length };
+          parts.push(p);
+          byKind[kind.id].push(p);
+        }
+      }
+      this.parts = parts;
+      this.t = 0;
+      this.embers = [];
+      this.emberAcc = 0;
+      this.stateNames = Object.keys(script.states);
+      this.mats = mats;
+      this.trs = script.transitions || [];
+    }
+    // effective material property: base value, with every reaction whose condition holds at the part applied
+    prop(p, key) {
+      let v = this.mats[p.material][key].value;
+      for (const r of this.script.reactions || []) {
+        if (r.change.tendency !== key || !(r.change.material === "*" || r.change.material === void 0 || r.change.material === p.material)) continue;
+        const x = this.sense(p, r.when.sense), on = hasOwn(r.when, "above") ? x > r.when.above : x < r.when.below;
+        if (on) v = hasOwn(r.change, "times") ? v * r.change.times : v + r.change.plus;
+      }
+      return v;
+    }
+    sense(p, name) {
+      const w = this.world;
+      if (name === "heat") {
+        let h = senseAt(w, p.x, p.y, "heat");
+        for (const q of this.parts) {
+          if (q === p) continue;
+          const wr = this.script.states[q.state].writes;
+          if (!wr || !wr.heat) continue;
+          const R = Math.max(CELL, q.r * STRUCT_CONST.heatReach), d2 = (p.x - q.x) ** 2 + (p.y - q.y) ** 2;
+          h = Math.max(h, wr.heat * Math.exp(-d2 / (R * R)));
+        }
+        return clamp(h);
+      }
+      if (name === "flameContact") {
+        let c = 0;
+        for (const inst of w.instances) {
+          if (inst.script.type !== "fire") continue;
+          for (const q of inst.p) if (q.kind === "flame" && (p.x - q.x) ** 2 + (p.y - q.y) ** 2 < (p.r + 4) ** 2) c += q.th;
+        }
+        for (const q of this.parts) if (q !== p && q.state === "flaming" && (p.x - q.x) ** 2 + (p.y - q.y) ** 2 < (p.r + q.r + STRUCT_CONST.contactRange) ** 2) c += 1;
+        return clamp(c);
+      }
+      if (name === "emberLanding") {
+        let c = 0;
+        for (const inst of w.instances) {
+          const list = inst.script.type === "fire" ? inst.p : inst.embers;
+          if (!list) continue;
+          for (const q of list) if ((q.kind === void 0 || q.kind === "ember") && (p.x - q.x) ** 2 + (p.y - q.y) ** 2 < (p.r + 3) ** 2) c += q.th;
+        }
+        return clamp(c);
+      }
+      return senseAt(w, p.x, p.y, name);
+    }
+    ctxOf(p) {
+      return { sense: (n) => this.sense(p, n), prop: (k) => this.prop(p, k) };
+    }
+    step(dt) {
+      const w = this.world, R = this.rng, S = this.script.states;
+      this.t += dt;
+      const next = [];
+      for (const p of this.parts) {
+        next.push(stateNext(p, this.trs, dt, this.ctxOf(p)));
+        p.sway = clamp(senseAt(w, p.x, p.y, "wind") * (1 - (this.mats[p.material].stiffness ? this.mats[p.material].stiffness.value : 0)));
+      }
+      this.parts.forEach((p, i) => {
+        if (stateApply(p, next[i]) && p.ignitedAt === null && (p.state === "smouldering" || p.state === "flaming")) p.ignitedAt = this.t;
+      });
+      for (const p of this.parts) {
+        const d = S[p.state], wr = d.writes;
+        if (!wr) continue;
+        if (wr.heat) paint(w, "heat", p.x, p.y, wr.heat, Math.max(CELL, p.r * STRUCT_CONST.heatReach));
+        if (wr.smoke) paint(w, "smoke", p.x, p.y, STRUCT_CONST.smokePaint * wr.smoke, p.r, true);
+        if (d.spawns && d.spawns.embers) {
+          p.emberAcc = (p.emberAcc || 0) + d.spawns.embers.rate * dt;
+          while (p.emberAcc >= 1 && this.embers.length < STRUCT_CONST.emberCap) {
+            p.emberAcc--;
+            const [wu] = w.wind(p.x, p.y);
+            this.embers.push({ kind: "ember", x: p.x + (R() - 0.5) * 10, y: p.y, vx: (R() - 0.5) * 30 + wu * STRUCT_CONST.emberDrift, vy: -(STRUCT_CONST.emberRiseMin + R() * STRUCT_CONST.emberRiseRange), th: 1, age: 0, life: 5 * (0.6 + R() * 0.8) });
+          }
+          p.emberAcc = Math.min(p.emberAcc, 3);
+        }
+      }
+      for (let n = this.embers.length - 1; n >= 0; n--) {
+        const q = this.embers[n];
+        q.age += dt;
+        if (q.age > q.life || q.x < -40 || q.x > W + 40) {
+          this.embers.splice(n, 1);
+          continue;
+        }
+        const [fu, fv] = w.wind(q.x, q.y);
+        q.vx += (fu * 0.6 - q.vx) * dt / 1.6;
+        q.vy += (fv * 0.4 - q.vy) * dt / 1.6 + STRUCT_CONST.emberFall * dt;
+        q.x += q.vx * dt;
+        q.y += q.vy * dt;
+        q.th *= Math.exp(-dt / (q.y >= GROUND - 4 ? q.life * STRUCT_CONST.emberCool : q.life * 0.8));
+        if (q.y > GROUND - 3) {
+          q.y = GROUND - 3;
+          q.vy = 0;
+          q.vx *= Math.exp(-dt * 4);
+        }
+        if (q.th > 0.12) paint(w, "heat", q.x, q.y, STRUCT_CONST.emberHeat * q.th, STRUCT_CONST.emberPaintRadius, true);
+      }
+    }
+    publicState() {
+      return { parts: this.parts, embers: this.embers };
+    }
+    hashInto(mix) {
+      for (const p of this.parts) {
+        mix(this.stateNames.indexOf(p.state));
+        mix(Math.round(p.tIn * 10));
+      }
+      mix(this.embers.length);
+    }
+    metric(name, arg) {
+      const a = String(arg || "").split(":");
+      if (name === "partsInState") return this.parts.filter((p) => p.id === a[0] && p.state === a[1]).length;
+      if (name === "partsBurning") return this.parts.filter((p) => p.state === "flaming" || p.state === "smouldering").length;
+      if (name === "partsIgnited") return this.parts.filter((p) => p.ignitedAt !== null).length;
+      if (name === "baseIgnited") {
+        const l = this.parts.filter((p) => p.id === a[0]);
+        if (!l.length) return 0;
+        return l.reduce((u, p) => p.y > u.y ? p : u).ignitedAt !== null ? 1 : 0;
+      }
+      if (name === "baseBeforeTop") {
+        const l = this.parts.filter((p) => p.id === a[0]);
+        if (l.length < 2) return 0;
+        const lo = l.reduce((u, p) => p.y > u.y ? p : u), hi = l.reduce((u, p) => p.y < u.y ? p : u);
+        return lo.ignitedAt !== null && (hi.ignitedAt === null || lo.ignitedAt < hi.ignitedAt) ? 1 : 0;
+      }
+      if (name === "ignitedBefore") {
+        const first = (id) => {
+          const t = this.parts.filter((p) => p.id === id && p.ignitedAt !== null).map((p) => p.ignitedAt);
+          return t.length ? Math.min(...t) : Infinity;
+        };
+        const x = first(a[0]), y = first(a[1]);
+        return x < y ? 1 : 0;
+      }
+      if (name === "swayRatio") {
+        const m = (id) => {
+          const l = this.parts.filter((p) => p.id === id);
+          return l.length ? l.reduce((u, p) => u + p.sway, 0) / l.length : 0;
+        };
+        const d = m(a[1]);
+        return d > 0 ? m(a[0]) / d : 0;
+      }
+    }
+    inspect() {
+      const c = {};
+      for (const p of this.parts) c[p.state] = (c[p.state] || 0) + 1;
+      return { parts: this.parts.length, states: c, embers: this.embers.length };
     }
   };
   function paint(w, name, x, y, amt, radius, add = false) {
@@ -3169,6 +3639,8 @@
         core: new EntityIntelligenceCore({ profile: this.profile, decisionStrategy: selector, entityName: script.name })
       }));
       for (const ind of this.individuals) ind.x = clamp(ind.x, 20, W - 20);
+      this.stateNames = script.states ? Object.keys(script.states) : [];
+      if (script.states) for (const ind of this.individuals) ind.fsm = { state: script.initialState, tIn: 0, holds: [], enteredAt: {} };
     }
     buildProfile() {
       const s = this.script, termVal = (t, i) => {
@@ -3238,6 +3710,14 @@
       for (const ind of this.individuals) {
         ind.sens = Math.max(0, ind.sens - 3e-3 * dt);
         const sn = this.senses(ind);
+        if (ind.fsm) {
+          const to = stateNext(ind.fsm, s.transitions || [], dt, { sense: (n) => sn[n] ?? senseAt(w, ind.x, ind.y, n), prop: () => 0 });
+          if (stateApply(ind.fsm, to)) {
+            ind.fsm.enteredAt[to] = w.t;
+            w.addLog(ind.name, `state: ${to}`);
+          }
+          for (const n of this.stateNames) sn["state:" + n] = ind.fsm.state === n ? 1 : 0;
+        }
         if (sn.disturbance > 0.35 && !ind.startled) {
           ind.startled = true;
           ind.sens = Math.min(0.4, ind.sens + T2.startleSensitisation);
@@ -3355,6 +3835,8 @@
     }
     metric(name, arg) {
       const I = this.individuals;
+      if (name === "inState") return I.filter((i) => i.fsm && i.fsm.state === arg).length;
+      if (name === "everInState") return I.filter((i) => i.fsm && i.fsm.enteredAt[arg] !== void 0).length;
       if (name === "everChose") return I.filter((i) => i.history.some((h) => h.behaviour === arg)).length;
       if (name === "chosenNow") return I.filter((i) => i.behaviourId === arg).length;
       if (name === "finalDistanceTo") {
@@ -3371,13 +3853,13 @@
   var LIBRARY = [
     {
       "schema": "aetherforge.script",
-      "version": "1.0",
+      "version": "1.1",
       "id": "creature.gecko",
       "name": "Gecko",
       "revision": 1,
       "status": "draft",
       "type": "creature",
-      "description": "A ground explorer that basks on warm stone, seeks shade in bright light, shelters from wind and threat, explores when calm and retreats from blasts.",
+      "description": "A ground explorer that basks on warm stone, seeks shade in bright light, shelters from wind and threat, explores when calm and retreats from blasts. States (standard 1.1): calm, alert after a disturbance, scorched after strong heat; an alert gecko retreats more readily, a scorched gecko hides and does not bask. State rules and weights are ASSUMED.",
       "author": "AetherForge",
       "created": "2026-12-09",
       "setup": {
@@ -3413,7 +3895,8 @@
         "near:shelter",
         "near:warm",
         "energy",
-        "threat"
+        "threat",
+        "heat"
       ],
       "writes": [],
       "tendencies": {
@@ -3469,6 +3952,10 @@
             {
               "input": "threat",
               "weight": -0.28
+            },
+            {
+              "input": "state:scorched",
+              "weight": -0.3
             }
           ],
           "move": {
@@ -3519,6 +4006,10 @@
                 "cover"
               ],
               "weight": -0.08
+            },
+            {
+              "input": "state:scorched",
+              "weight": 0.5
             }
           ],
           "move": {
@@ -3589,6 +4080,10 @@
             {
               "input": "risk",
               "weight": 0.92
+            },
+            {
+              "input": "state:alert",
+              "weight": 0.25
             }
           ],
           "move": {
@@ -3635,12 +4130,121 @@
             "op": "<",
             "value": 90
           }
+        },
+        {
+          "name": "a blast beside it makes it alert",
+          "seconds": 8,
+          "events": [
+            {
+              "type": "blast",
+              "at": 5,
+              "where": "individual"
+            }
+          ],
+          "measure": "everInState:alert",
+          "expect": {
+            "op": ">=",
+            "value": 1
+          }
+        },
+        {
+          "name": "it calms down again once the blast has passed",
+          "seconds": 30,
+          "events": [
+            {
+              "type": "blast",
+              "at": 2,
+              "where": "individual"
+            }
+          ],
+          "measure": "inState:alert",
+          "expect": {
+            "op": "==",
+            "value": 0
+          }
         }
       ],
       "look": {
         "draw": "gecko",
         "colour": "#a8c879"
-      }
+      },
+      "states": {
+        "calm": {},
+        "alert": {},
+        "scorched": {}
+      },
+      "initialState": "calm",
+      "transitions": [
+        {
+          "from": "calm",
+          "to": "alert",
+          "when": {
+            "sense": "disturbance",
+            "above": 0.3
+          },
+          "label": "assumed",
+          "note": "a blast or impact nearby"
+        },
+        {
+          "from": "alert",
+          "to": "calm",
+          "when": {
+            "all": [
+              {
+                "elapsedInState": {
+                  "atLeast": 8
+                }
+              },
+              {
+                "sense": "disturbance",
+                "below": 0.05
+              }
+            ]
+          },
+          "label": "assumed",
+          "note": "calms after 8 s of quiet"
+        },
+        {
+          "from": "calm",
+          "to": "scorched",
+          "when": {
+            "sense": "heat",
+            "above": 0.35,
+            "for": 1.5
+          },
+          "label": "assumed",
+          "note": "held in strong heat"
+        },
+        {
+          "from": "alert",
+          "to": "scorched",
+          "when": {
+            "sense": "heat",
+            "above": 0.35,
+            "for": 1.5
+          },
+          "label": "assumed"
+        },
+        {
+          "from": "scorched",
+          "to": "calm",
+          "when": {
+            "all": [
+              {
+                "elapsedInState": {
+                  "atLeast": 30
+                }
+              },
+              {
+                "sense": "heat",
+                "below": 0.05
+              }
+            ]
+          },
+          "label": "assumed",
+          "note": "recovers after 30 s away from heat"
+        }
+      ]
     },
     {
       "schema": "aetherforge.script",
@@ -5099,6 +5703,490 @@
         "draw": "leaf",
         "colour": "#c98a3a"
       }
+    },
+    {
+      "schema": "aetherforge.script",
+      "version": "1.1",
+      "id": "structure.tree",
+      "name": "Tree (generated)",
+      "revision": 1,
+      "status": "draft",
+      "type": "structure",
+      "defaultOn": false,
+      "description": "A generated tree: 4 trunk segments, 9 branches, 24 twigs and 18 leaf clusters. Each part has a material and a state. It senses heat, flame contact, embers, wind and wetness, and fire spreads between parts and from other fires. Burning parts give off heat, smoke and embers. Every value is ASSUMED or ARTISTIC; nothing here is validated against a real tree or wood combustion. Placed 50 units from the campfire by default. Statistical behaviour across seeds (tests/test-tree-statistics.mjs): the trunk base catches before the top in most runs; 200 units downwind in strong wind the tree catches in about half of runs (all or nothing) and then the canopy goes first.",
+      "author": "AetherForge",
+      "created": "2026-12-10",
+      "setup": {
+        "at": [
+          300,
+          520
+        ],
+        "layout": {
+          "kind": "tree",
+          "trunkHeight": 150
+        },
+        "partLimit": 120
+      },
+      "senses": [
+        "heat",
+        "flameContact",
+        "emberLanding",
+        "wind",
+        "wetness"
+      ],
+      "writes": [
+        "heat",
+        "smoke"
+      ],
+      "materials": {
+        "bark": {
+          "moistureContent": {
+            "value": 0.3,
+            "unit": "dry-basis fraction",
+            "label": "assumed",
+            "note": "living wood; placeholder"
+          },
+          "ignitionHeat": {
+            "value": 0.55,
+            "unit": "heat field units (0-1)",
+            "label": "assumed",
+            "note": "heat field value that starts the drying-to-smouldering transition; replace with a heat flux in kW/m2"
+          },
+          "burnTime": {
+            "value": 240,
+            "unit": "s",
+            "label": "assumed",
+            "note": "time a part stays in flaming before char"
+          },
+          "charRate": {
+            "value": 2e-3,
+            "unit": "fraction/s",
+            "label": "assumed"
+          },
+          "stiffness": {
+            "value": 0.95,
+            "unit": "0-1",
+            "label": "artistic",
+            "note": "resistance to wind bending"
+          },
+          "ashTime": {
+            "value": 1e5,
+            "unit": "s",
+            "label": "assumed",
+            "note": "a trunk chars and stays charred"
+          }
+        },
+        "twig": {
+          "moistureContent": {
+            "value": 0.25,
+            "unit": "dry-basis fraction",
+            "label": "assumed"
+          },
+          "ignitionHeat": {
+            "value": 0.4,
+            "unit": "heat field units (0-1)",
+            "label": "assumed"
+          },
+          "burnTime": {
+            "value": 60,
+            "unit": "s",
+            "label": "assumed"
+          },
+          "charRate": {
+            "value": 8e-3,
+            "unit": "fraction/s",
+            "label": "assumed"
+          },
+          "stiffness": {
+            "value": 0.5,
+            "unit": "0-1",
+            "label": "artistic"
+          },
+          "ashTime": {
+            "value": 600,
+            "unit": "s",
+            "label": "assumed"
+          }
+        },
+        "leaf": {
+          "moistureContent": {
+            "value": 0.6,
+            "unit": "dry-basis fraction",
+            "label": "assumed",
+            "note": "green leaves; wetter than wood"
+          },
+          "ignitionHeat": {
+            "value": 0.3,
+            "unit": "heat field units (0-1)",
+            "label": "assumed"
+          },
+          "burnTime": {
+            "value": 8,
+            "unit": "s",
+            "label": "assumed"
+          },
+          "charRate": {
+            "value": 0.05,
+            "unit": "fraction/s",
+            "label": "assumed"
+          },
+          "stiffness": {
+            "value": 0.1,
+            "unit": "0-1",
+            "label": "artistic"
+          },
+          "ashTime": {
+            "value": 120,
+            "unit": "s",
+            "label": "assumed"
+          }
+        },
+        "limb": {
+          "moistureContent": {
+            "value": 0.3,
+            "unit": "dry-basis fraction",
+            "label": "assumed",
+            "note": "living wood; placeholder"
+          },
+          "ignitionHeat": {
+            "value": 0.55,
+            "unit": "heat field units (0-1)",
+            "label": "assumed",
+            "note": "heat field value that starts the drying-to-smouldering transition; replace with a heat flux in kW/m2"
+          },
+          "burnTime": {
+            "value": 240,
+            "unit": "s",
+            "label": "assumed",
+            "note": "time a part stays in flaming before char"
+          },
+          "charRate": {
+            "value": 2e-3,
+            "unit": "fraction/s",
+            "label": "assumed"
+          },
+          "stiffness": {
+            "value": 0.6,
+            "unit": "0-1",
+            "label": "artistic",
+            "note": "branches bend more than the trunk"
+          },
+          "ashTime": {
+            "value": 1e5,
+            "unit": "s",
+            "label": "assumed",
+            "note": "branches char and stay charred"
+          }
+        }
+      },
+      "parts": [
+        {
+          "id": "trunk",
+          "kind": "trunk",
+          "count": 4,
+          "material": "bark"
+        },
+        {
+          "id": "branch",
+          "kind": "branch",
+          "count": 9,
+          "material": "limb",
+          "attachedTo": "trunk"
+        },
+        {
+          "id": "twig",
+          "kind": "twig",
+          "count": 24,
+          "material": "twig",
+          "attachedTo": "branch"
+        },
+        {
+          "id": "leafcl",
+          "kind": "leafCluster",
+          "count": 18,
+          "material": "leaf",
+          "attachedTo": "twig"
+        }
+      ],
+      "states": {
+        "intact": {
+          "look": {
+            "colour": "#4a7a3a",
+            "note": "artistic"
+          }
+        },
+        "drying": {
+          "look": {
+            "colour": "#8a7a3a",
+            "note": "artistic"
+          }
+        },
+        "smouldering": {
+          "writes": {
+            "heat": 0.25,
+            "smoke": 0.6
+          },
+          "look": {
+            "glow": "#c8501e",
+            "note": "artistic"
+          }
+        },
+        "flaming": {
+          "writes": {
+            "heat": 0.9,
+            "smoke": 0.3
+          },
+          "spawns": {
+            "embers": {
+              "rate": 0.4,
+              "label": "assumed"
+            }
+          },
+          "look": {
+            "flame": true
+          }
+        },
+        "charred": {
+          "writes": {
+            "heat": 0.05,
+            "smoke": 0.1
+          },
+          "look": {
+            "colour": "#1a1a1a",
+            "note": "artistic"
+          }
+        },
+        "ash": {
+          "terminal": true,
+          "look": {
+            "colour": "#6a6a6a",
+            "note": "artistic"
+          }
+        }
+      },
+      "initialState": "intact",
+      "transitions": [
+        {
+          "from": "intact",
+          "to": "drying",
+          "when": {
+            "sense": "heat",
+            "above": 0.15,
+            "for": 3
+          },
+          "label": "assumed"
+        },
+        {
+          "from": "drying",
+          "to": "intact",
+          "when": {
+            "sense": "heat",
+            "below": 0.05,
+            "for": 6
+          },
+          "label": "assumed",
+          "note": "cools back down if the heat goes away"
+        },
+        {
+          "from": "drying",
+          "to": "smouldering",
+          "when": {
+            "sense": "heat",
+            "aboveMaterial": "ignitionHeat",
+            "for": 4
+          },
+          "label": "assumed"
+        },
+        {
+          "from": "smouldering",
+          "to": "flaming",
+          "when": {
+            "any": [
+              {
+                "sense": "flameContact",
+                "above": 0.5
+              },
+              {
+                "sense": "emberLanding",
+                "above": 0.5
+              }
+            ]
+          },
+          "label": "assumed"
+        },
+        {
+          "from": "flaming",
+          "to": "charred",
+          "when": {
+            "elapsedInState": {
+              "atLeastMaterial": "burnTime"
+            }
+          },
+          "label": "assumed"
+        },
+        {
+          "from": "charred",
+          "to": "ash",
+          "when": {
+            "elapsedInState": {
+              "atLeastMaterial": "ashTime"
+            }
+          },
+          "label": "assumed"
+        }
+      ],
+      "reactions": [
+        {
+          "when": {
+            "sense": "wetness",
+            "above": 0.5
+          },
+          "change": {
+            "material": "*",
+            "tendency": "ignitionHeat",
+            "times": 1.6
+          },
+          "label": "assumed",
+          "note": "wet parts need more heat to ignite"
+        }
+      ],
+      "tests": [
+        {
+          "name": "beside the fire, the base of the trunk has caught within 200 s",
+          "seconds": 200,
+          "with": [
+            "element.campfire"
+          ],
+          "structureAt": [
+            275,
+            520
+          ],
+          "setup": {
+            "wind": 0,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2
+          },
+          "measure": "baseIgnited:trunk",
+          "expect": {
+            "op": "==",
+            "value": 1
+          }
+        },
+        {
+          "name": "beside the fire, nearly every part catches (50 or more of 55)",
+          "seconds": 600,
+          "with": [
+            "element.campfire"
+          ],
+          "structureAt": [
+            275,
+            520
+          ],
+          "setup": {
+            "wind": 0,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2
+          },
+          "measure": "partsIgnited",
+          "expect": {
+            "op": ">=",
+            "value": 50
+          }
+        },
+        {
+          "name": "a burnt trunk is charred and stays charred (it does not turn to ash)",
+          "seconds": 900,
+          "with": [
+            "element.campfire"
+          ],
+          "structureAt": [
+            275,
+            520
+          ],
+          "setup": {
+            "wind": 0,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2
+          },
+          "measure": "partsInState:trunk:charred",
+          "expect": {
+            "op": ">=",
+            "value": 3
+          }
+        },
+        {
+          "name": "a tree 345 units from the fire is untouched within 10 minutes, even in strong wind",
+          "seconds": 600,
+          "with": [
+            "element.campfire"
+          ],
+          "structureAt": [
+            595,
+            520
+          ],
+          "setup": {
+            "wind": 0.6,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2
+          },
+          "measure": "partsIgnited",
+          "expect": {
+            "op": "==",
+            "value": 0
+          }
+        },
+        {
+          "name": "100 units downwind embers and wind light the tree; upwind they do not",
+          "seconds": 600,
+          "with": [
+            "element.campfire"
+          ],
+          "structureAt": [
+            350,
+            520
+          ],
+          "setup": {
+            "wind": 0.6,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2,
+            "dir": 1
+          },
+          "compare": {
+            "setup": {
+              "wind": 0.6,
+              "gust": 0,
+              "spread": 8,
+              "sun": 0.2,
+              "dir": -1
+            }
+          },
+          "measure": "partsIgnited",
+          "expect": {
+            "op": ">",
+            "value": 0
+          }
+        },
+        {
+          "name": "wind bends branches more than the trunk",
+          "seconds": 20,
+          "setup": {
+            "wind": 0.6,
+            "gust": 0,
+            "spread": 8,
+            "sun": 0.2
+          },
+          "measure": "swayRatio:branch:trunk",
+          "expect": {
+            "op": ">",
+            "value": 2
+          }
+        }
+      ]
     }
   ];
   return __toCommonJS(entry_v2_exports);
@@ -12426,10 +13514,16 @@
         '<label style="display:block;margin-top:6px">Source position (across) <span id="afSrcXO">809</span><input type="range" id="afSrcX" min="0" max="1000" value="809" style="width:100%"></label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="afLight" checked> Fire lights the stage</label>' +
         '<label style="display:block;margin-top:4px">Light strength <span id="afLightO">100%</span><input type="range" id="afLightS" min="0" max="200" value="100" style="width:100%"></label>' +
+        '<div style="font-weight:700;color:#38bdf8;margin:10px 0 4px">Scene elements (behaviour scripts)</div>' +
+        '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="afTree"> Tree near the fire</label>' +
+        '<label style="display:block;margin-top:4px">Tree distance from the fire <span id="afTreeDistO">50</span> units<input type="range" id="afTreeDist" min="25" max="400" value="50" style="width:100%"></label>' +
+        '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afSmoke"> Smoke from the fire</label>' +
+        '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afFog"> Ground fog</label>' +
+        '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afGusty"> Gusty wind script instead of uniform studio wind</label>' +
         '<button id="afExport" style="margin-top:8px;width:100%">Export fire log (CSV)</button>' +
         '<div id="afFireStatus" style="margin-top:6px;color:#91a8b3">off</div>';
       var $a = function (id) { return document.getElementById(id); };
-      var world = null, fire = null, on = false, acc = 0, lastTs = null, frames = 0, rows = [], recording = false, msgUntil = 0, outSince = 0, cycles = 0;
+      var world = null, fire = null, tree = null, on = false, acc = 0, lastTs = null, frames = 0, rows = [], recording = false, msgUntil = 0, outSince = 0, cycles = 0;
       function say(t) { $a('afFireStatus').textContent = t; msgUntil = Date.now() + 5000; }   // a message stays 5 s, then the live status returns
 
       function windU() {
@@ -12441,9 +13535,15 @@
         world = new AF.World({ seed: 7 });
         var fid = $a('afFireType').value;
         world.add(AF.LIBRARY.find(function (x) { return x.id === fid; }));
-        // one uniform wind, from the studio; the runtime sums wind from force instances, so this is one of them
-        world.instances.push({ script: { type: 'force', id: 'host.wind' }, enabled: true, step: function () {},
+        var lib = function (id) { return JSON.parse(JSON.stringify(AF.LIBRARY.find(function (x) { return x.id === id; }))); };
+        var fx = +$a('afSrcX').value;
+        if ($a('afGusty').checked) world.add(lib('force.gusty-wind'));   // script-driven wind: profile with height, gusts, shelter behind obstacles
+        else world.instances.push({ script: { type: 'force', id: 'host.wind' }, enabled: true, step: function () {},   // one uniform wind from the studio
           windAt: function () { return [windU(), 0]; }, publicState: function () { return {}; } });
+        if ($a('afSmoke').checked) { var sm = lib('element.smoke'); sm.setup = Object.assign({}, sm.setup, { at: [fx, GROUND_RT - 12] }); world.add(sm); }
+        if ($a('afFog').checked) world.add(lib('element.fog'));
+        tree = null;
+        if ($a('afTree').checked) { var d = +$a('afTreeDist').value, tx = fx + d <= RT_W - 20 ? fx + d : fx - d, tr = lib('structure.tree'); tr.setup = Object.assign({}, tr.setup, { at: [tx, GROUND_RT] }); tree = world.add(tr); }
         fire = world.get(fid);
         acc = 0; lastTs = null; rows = [];
       }
@@ -12457,6 +13557,7 @@
         fire.flameScale = (+$a('afFireSize').value) / 100;
         fire.src.x = +$a('afSrcX').value;
         fire.src.y = GROUND_RT - 8;   // the fire stands on the ground; height is not a control
+        if ($a('afGusty').checked) { var sw = $a('afWind').checked ? Math.max(-1, Math.min(1, state.cgi.wind)) : 0; world.ctl.wind = Math.abs(sw); world.ctl.dir = sw < 0 ? -1 : 1; world.ctl.gust = typeof state.cgi.windTurbulence === 'number' ? state.cgi.windTurbulence : .4; }
       }
       // Advances the fire in fixed 1/60 s steps from the frame clock. Returns steps taken.
       function stepTo(ts) {
@@ -12474,9 +13575,33 @@
         var lean = fl.length ? fl.reduce(function (a, q) { return a + (q.x - fire.src.x); }, 0) / fl.length : 0;
         rows.push([world.t.toFixed(3), fire.fuel.toFixed(4), fire.p.length, fl.length, h.toFixed(2), lean.toFixed(2)].join(','));
       }
+      // Scene elements drawn from their script state. Looks are ARTISTIC and never change the simulation.
+      var CELL_RT = 20, GW_RT = 50;   // runtime field grid (ScriptRuntime.js CELL, GW)
+      function drawBack(ctx, k, ox, oy) {
+        var fog = world.get('element.fog');
+        if (fog) { for (var j = 0; j < fog.g.length / GW_RT; j++) for (var i = 0; i < GW_RT; i++) { var v = fog.g[j * GW_RT + i]; if (v < .02) continue; ctx.fillStyle = 'rgba(205,214,222,' + Math.min(.55, v * .6).toFixed(3) + ')'; ctx.fillRect(ox + i * CELL_RT * k, oy + j * CELL_RT * k, CELL_RT * k + 1, CELL_RT * k + 1); } }
+        if (tree) {
+          var P = tree.parts, S = tree.script.states, tt = world.t, X = function (p) { return ox + (p.x + Math.sin(tt * 2.2 + p.n * 1.7) * 7 * p.sway) * k; }, Y = function (p) { return oy + p.y * k; };
+          var col = function (p) { if (p.state === 'intact') return p.kind === 'leafCluster' ? '#4a7a3a' : '#6b4a2a'; var lk = (S[p.state] && S[p.state].look) || {}; return lk.colour || '#6b4a2a'; };
+          ctx.save(); ctx.lineCap = 'round';
+          for (var a = 0; a < P.length; a++) { var p = P[a]; if (p.state === 'ash' || p.parent < 0) continue; var q = P[p.parent]; if (q.state === 'ash') continue; ctx.strokeStyle = col(p.kind === 'leafCluster' ? q : p); ctx.lineWidth = (p.kind === 'branch' ? 5 : p.kind === 'twig' ? 2 : 1.5) * k; ctx.beginPath(); ctx.moveTo(X(q), Y(q)); ctx.lineTo(X(p), Y(p)); ctx.stroke(); }
+          for (var b2 = 0; b2 < P.length; b2++) { var pp = P[b2], x = X(pp), y = Y(pp), r = pp.r * k;
+            if (pp.state === 'ash') { ctx.fillStyle = 'rgba(110,110,110,.25)'; ctx.beginPath(); ctx.arc(x, y, r * .5, 0, 6.2832); ctx.fill(); continue; }
+            ctx.fillStyle = col(pp);
+            if (pp.kind === 'trunk') ctx.fillRect(x - 7 * k, y - r, 14 * k, r * 2); else if (pp.kind === 'leafCluster') { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); } else { ctx.beginPath(); ctx.arc(x, y, (pp.kind === 'branch' ? 4 : 2.5) * k, 0, 6.2832); ctx.fill(); }
+            if (pp.state === 'smouldering' || pp.state === 'flaming') { var fl = pp.state === 'flaming', rr = r * (fl ? 2.4 : 1.6), g = ctx.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, fl ? 'rgba(255,200,90,.9)' : 'rgba(210,80,30,.6)'); g.addColorStop(1, 'rgba(255,120,30,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - (fl ? r * .4 : 0), rr, 0, 6.2832); ctx.fill(); } }
+          for (var e = 0; e < tree.embers.length; e++) { var em = tree.embers[e]; ctx.fillStyle = 'rgba(255,' + Math.round(120 + 100 * em.th) + ',50,' + (.2 + .7 * em.th).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(ox + em.x * k, oy + em.y * k, 1.8 * k, 0, 6.2832); ctx.fill(); }
+          ctx.restore();
+        }
+      }
+      function drawFront(ctx, k, ox, oy) {
+        var sm = world.get('element.smoke'); if (!sm) return;
+        for (var i = 0; i < sm.p.length; i++) { var p = sm.p[i], life = sm.base.life, al = Math.max(0, 1 - p.age / life) * .22, r = (p.size + p.age * sm.base.growth) * k; if (al <= 0) continue; ctx.fillStyle = 'rgba(150,150,155,' + al.toFixed(3) + ')'; ctx.beginPath(); ctx.arc(ox + p.x * k, oy + p.y * k, r, 0, 6.2832); ctx.fill(); }
+      }
       function draw(cv) {
         var ctx = cv.getContext('2d');
         var k = Math.min(cv.width / RT_W, cv.height / RT_H), ox = (cv.width - RT_W * k) / 2, oy = cv.height - RT_H * k;
+        drawBack(ctx, k, ox, oy);
         if ($a('afLight').checked && fire.heatNow > 0) {
           // light = the runtime's own heat output (fire.heatNow, 0..1) turned into a warm glow at the source.
           // Radius and colour are ARTISTIC; the glow follows the heat, so it dims as the fuel burns out.
@@ -12502,6 +13627,7 @@
           ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
         }
         ctx.restore();
+        drawFront(ctx, k, ox, oy);
       }
 
       // Place the fire with the mouse: drag across the Behaviour stage. Height stays on the ground.
@@ -12525,6 +13651,10 @@
       $a('afFireType').addEventListener('change', function () { world = null; fire = null; if (on) build(); cycles = 0; outSince = 0; renderScript(); $a('afFireStatus').textContent = on ? 'running' : 'off'; });
       $a('afSrcX').addEventListener('input', function (e) { $a('afSrcXO').textContent = e.target.value; });
       $a('afLightS').addEventListener('input', function (e) { $a('afLightO').textContent = e.target.value + '%'; });
+      // scene elements: changing them restarts the scene with the new set of scripts
+      ['afTree', 'afSmoke', 'afFog', 'afGusty'].forEach(function (id) { $a(id).addEventListener('change', function () { world = null; fire = null; tree = null; if (on) build(); cycles = 0; outSince = 0; }); });
+      $a('afTreeDist').addEventListener('input', function (e) { $a('afTreeDistO').textContent = e.target.value; });
+      $a('afTreeDist').addEventListener('change', function () { if ($a('afTree').checked) { world = null; fire = null; tree = null; if (on) build(); } });
       // Save through the viewer's downloads capability (a plain download link does nothing in the artifact viewer).
       async function saveCsv(text, n) {
         var dl = null;
@@ -12557,7 +13687,7 @@
           if (cv.id === 'behaviourFire') cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
           draw(cv);
           if (++frames % 15 === 0 && Date.now() >= msgUntil) $a('afFireStatus').textContent =
-            (cycles ? 'cycle ' + (cycles + 1) + ' · ' : '') + (fire.burnCurve ? 'heat ' + fire.Qkw.toFixed(0) + ' kW · ' + (fire.heskestadValid ? 'flame length ' + fire.flameLengthM.toFixed(2) + ' m · tip/length ' + (fire.tipEma ? (fire.tipEma / fire.flameRenderPx).toFixed(2) : '–') : 'outside flame-length range') + ' · ' + fire.stage + ' · ' : '') + 'parcels ' + fire.p.length + ' · fuel ' + fire.fuel.toFixed(2) + ' · wind ' + windU().toFixed(0) + ' px/s · flicker ' + fire.base.flickerHz + ' Hz (sample)';
+            (tree ? 'tree: ' + tree.metric('partsBurning') + ' burning, ' + tree.metric('partsIgnited') + ' of ' + tree.parts.length + ' caught · ' : '') + (cycles ? 'cycle ' + (cycles + 1) + ' · ' : '') + (fire.burnCurve ? 'heat ' + fire.Qkw.toFixed(0) + ' kW · ' + (fire.heskestadValid ? 'flame length ' + fire.flameLengthM.toFixed(2) + ' m · tip/length ' + (fire.tipEma ? (fire.tipEma / fire.flameRenderPx).toFixed(2) : '–') : 'outside flame-length range') + ' · ' + fire.stage + ' · ' : '') + 'parcels ' + fire.p.length + ' · fuel ' + fire.fuel.toFixed(2) + ' · wind ' + windU().toFixed(0) + ' px/s · flicker ' + fire.base.flickerHz + ' Hz (sample)';
         } catch (err) { $a('afFireStatus').textContent = 'error: ' + err.message; }
       };
 
@@ -12574,6 +13704,7 @@
             flameHeight: fl.length ? +(fl.reduce(function (a, q) { return a + (fire.src.y - q.y); }, 0) / fl.length).toFixed(2) : 0 };
         },
         windU: windU,
+        tree: function () { return tree; }, world: function () { return world; },
         draw: function () { draw(fireCanvas()); }
       };
 
