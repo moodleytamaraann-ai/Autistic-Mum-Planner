@@ -1,6 +1,6 @@
 # Next batch: states for more entities (proposal for sign-off)
 
-Status: **proposal. Nothing here is built.** Follows the agreed rule: roll out the parts/states/reactions layer in batches, tests and register updated each time.
+Status: **approved 10 Dec 2026 and built (see STATES_AND_REACTIONS_SCHEMA.md, section 12).** Follows the agreed rule: roll out the parts/states/reactions layer in batches, tests and register updated each time.
 
 ## Order and why
 

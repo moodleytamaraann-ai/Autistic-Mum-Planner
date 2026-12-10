@@ -38,5 +38,18 @@ const heated = heatSecs => { const { w, inst, ind } = world(); let scorched = 0;
 { const a = world(), b = world(); for (let i = 0; i < 600; i++) { if (i === 100) { a.w.blast(400, 490, 330); b.w.blast(400, 490, 330); } a.w.step(); b.w.step(); } ok(a.w.hash() === b.w.hash() && a.ind.fsm.state === b.ind.fsm.state, 'the same seed gives the same states'); }
 // built-in tests through the normal runner
 { const r = runScriptTests(gecko, { library: [gusty] }); ok(r.valid && r.failed === 0, 'the gecko passes all its built-in tests (' + r.passed + '/' + (r.passed + r.failed) + ')', JSON.stringify(r.results.map(x => [x.name.slice(0, 32), x.value]))); }
+// the moth: a second creature through the same fields
+{ const moth = L('creature.moth'), smoke = L('element.smoke');
+  ok(validateScript(moth).valid, 'the moth with states is valid', validateScript(moth).errors.join(' | '));
+  const r = runScriptTests(moth, { library: [gusty, smoke] }); ok(r.valid && r.failed === 0, 'the moth passes all its built-in tests (' + r.passed + '/' + (r.passed + r.failed) + ')', JSON.stringify(r.results.filter(x => !x.pass).map(x => x.name)));
+  const run = heatSecs => { const w = new World({ seed: 7 }); Object.assign(w.ctl, { wind: .05, gust: 0, spread: 8, sun: .05 }); w.add(gusty); const inst = w.add(moth); const ind = inst.individuals[0]; let singed = 0; const chose = {};
+    for (let i = 0; i < 60 * 30; i++) { w.channel('heat').grid.fill(0); if (i >= 60 * 4 && i < 60 * (4 + heatSecs)) { const G = w.channel('heat').grid; const [ci, cj] = w.cellOf(ind.x, ind.y); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = (cj + b) * 50 + ci + a; if (k >= 0 && k < G.length) G[k] = .8; } }
+      inst.step(DT); w.steps++; w.t += DT; if (ind.fsm.state === 'singed') singed += DT; if (i >= 60 * 8) chose[ind.behaviourId] = (chose[ind.behaviourId] || 0) + DT; }
+    return { singed, chose, state: ind.fsm.state }; };
+  const none = run(0), brief = run(.5), held = run(3);
+  ok(brief.singed === 0, 'half a second of heat does not singe a moth (needs 1 s)', brief.singed.toFixed(1) + ' s');
+  ok(held.singed > 15, 'three seconds of heat singes it', held.singed.toFixed(1) + ' s singed');
+  ok((held.chose.seekLight || 0) < (none.chose.seekLight || 0), 'a singed moth seeks the light less than an unhurt one', 'seek light ' + (held.chose.seekLight || 0).toFixed(1) + ' s vs ' + (none.chose.seekLight || 0).toFixed(1) + ' s');
+  ok((held.chose.roost || 0) > (none.chose.roost || 0), 'a singed moth roosts more', 'roost ' + (held.chose.roost || 0).toFixed(1) + ' s vs ' + (none.chose.roost || 0).toFixed(1) + ' s'); }
 if (fails) { console.log(fails + ' FAILED'); process.exit(1); }
 console.log('creature state tests passed');
