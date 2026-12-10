@@ -264,6 +264,10 @@ class FireEngine {
     const s = script.setup || {};
     this.src = { ...pointOf(world, s.at || 'smokeSource') };
     this.fuel = clamp(s.fuel ?? 1, 0, 1); this.stage = this.fuel > .02 ? 'flame' : 'out';
+    this.diameter = s.diameter ?? null;              // m. Effective fire diameter (Heskestad). Needed for the flame length.
+    this.heatOfCombustion = s.heatOfCombustion ?? null; // kJ/kg. Effective heat of combustion. Needed to turn mass loss into kW.
+    this.pxPerMetre = s.pxPerMetre ?? null;          // render setting: pixels per metre (ASSUMED until set from the Studio camera)
+    this.flameLengthM = 0; this.flameRenderPx = 0;   // physical flame length (m) and the render height it implies (px)
     this.fuelMass = s.fuelMass ?? null;   // kg. If given, fuel is burned by mass (massLossRate, kg/s); otherwise by the fraction burnRate.
     this.heatNow = 0; this.damp = 0; this.p = []; this.acc = 0; this.emberAcc = 0;
     this.flameScale = 1;   // RENDER ONLY: set from the element mixer. Scales how the flame is drawn, never the physics.
@@ -284,6 +288,13 @@ class FireEngine {
     }
     this.stage = this.fuel <= FIRE_CONST.outFuel ? 'out' : this.fuel < FIRE_CONST.smoulderFuel ? 'smoulder' : 'flame';
     const live = this.stage === 'flame' ? 1 : this.stage === 'smoulder' ? FIRE_CONST.smoulderLive : 0;
+    // Physical flame length (Heskestad, source-derived equation; inputs are assumed for the campfire).
+    // Q (kW) = live × mass loss rate (kg/s) × heat of combustion (kJ/kg). L (m) = 0.235·Q^(2/5) − 1.02·D.
+    if (this.fuelMass && this.diameter && this.heatOfCombustion) {
+      const Qkw = live * mix * T.massLossRate * this.heatOfCombustion;
+      this.flameLengthM = Qkw > 0 ? Math.max(0, 0.235 * Math.pow(Qkw, 0.4) - 1.02 * this.diameter) : 0;
+      this.flameRenderPx = this.pxPerMetre ? this.flameLengthM * this.pxPerMetre : 0;
+    }
     const heat = clamp(live * this.fuel * eff('heatIntensity') * (1 - this.damp) * mix, 0, 1);
     this.heatNow = heat;
     // 2. heat and smoke go into the shared fields
@@ -325,6 +336,8 @@ class FireEngine {
   metric(name) {
     const fl = this.p.filter(q => q.kind === 'flame' && q.age > .05);
     if (name === 'fuel') return this.fuel;
+    if (name === 'flameLengthM') return this.flameLengthM;
+    if (name === 'flameRenderPx') return this.flameRenderPx;
     if (name === 'flameHeight') return fl.length ? fl.reduce((a, q) => a + (this.src.y - q.y), 0) / fl.length : 0;
     if (name === 'embers') return this.p.filter(q => q.kind === 'ember').length;
     if (name === 'leanX') return fl.length ? fl.reduce((a, q) => a + (q.x - this.src.x), 0) / fl.length : 0;

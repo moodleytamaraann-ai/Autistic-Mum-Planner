@@ -580,13 +580,16 @@ export const LIBRARY = [
   "status": "draft",
   "type": "fire",
   "defaultOn": false,
-  "description": "A wood campfire of about 0.5 m, with 5 kg of dry pine. First entity to be validated physically. Mass loss 0.003 kg/s is ASSUMED (midpoint of an unverified chat range of 2 to 4.9 g/s). Fuel mass 5 kg is ASSUMED. Flames, embers and smoke use the same settings as element.fire until each is validated.",
+  "description": "A wood campfire of about 0.5 m, with 5 kg of dry pine. First entity to be validated physically. Mass loss 0.003 kg/s is ASSUMED (midpoint of an unverified chat range of 2 to 4.9 g/s). Fuel mass 5 kg is ASSUMED. Flames, embers and smoke use the same settings as element.fire until each is validated. Flame length: Heskestad, using diameter 0.5 m (ASSUMED) and heat of combustion 15.6 MJ/kg (NIST crib value, not a campfire value). Render scale 50 px per metre is ASSUMED until set from the Studio camera.",
   "author": "AetherForge",
   "created": "2026-12-09",
   "setup": {
    "at": "smokeSource",
    "fuel": 1,
-   "fuelMass": 5
+   "fuelMass": 5,
+   "diameter": 0.5,
+   "heatOfCombustion": 15600,
+   "pxPerMetre": 50
   },
   "senses": [
    "wind",
