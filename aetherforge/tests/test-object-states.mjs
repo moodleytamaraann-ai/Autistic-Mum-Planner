@@ -29,9 +29,9 @@ const stepWith = (w, inst, secs, heatAt) => { for (let i = 0; i < Math.round(sec
 // spread: a flaming leaf lights a touching leaf, not one far away
 { const { w, inst } = setup(); const [a, b, c] = inst.bodies; inst.bodies.forEach((o, i) => { o.x = 900 + i; }); a.x = 300; b.x = 306; c.x = 520; a.fsm.state = 'flaming'; a.fsm.tIn = 0; stepWith(w, inst, 1.1);
   ok(['smouldering', 'flaming', 'ash'].includes(b.fsm.state), 'a flaming leaf lights a leaf 6 units away', b.fsm.state); ok(c.fsm.state === 'dry', 'a leaf 220 units away stays dry', c.fsm.state); }
-// ash stays where it fell, even in strong wind
-{ const w = new World({ seed: 7 }); Object.assign(w.ctl, { wind: .95, gust: .8, spread: 8, sun: .7 }); w.add(gusty); const inst = w.add(leaves); const o = inst.bodies[0]; o.fsm.state = 'ash'; o.burnt = true; const x0 = o.x, y0 = o.y; for (let i = 0; i < 60 * 8; i++) w.step();
-  ok(o.x === x0 && o.y === y0, 'ash does not move in a strong gusty wind', `moved ${Math.hypot(o.x - x0, o.y - y0).toFixed(1)}`); ok(inst.metric('airborne') >= 3, 'while the other leaves still lift', inst.metric('airborne') + ' airborne'); }
+// ash stays where it fell, even in a fresh breeze (10 m/s)
+{ const w = new World({ seed: 7 }); Object.assign(w.ctl, { wind: 1, gust: .8, spread: 8, sun: .7 }); w.add(gusty); const inst = w.add(leaves); const o = inst.bodies[0]; o.fsm.state = 'ash'; o.burnt = true; const x0 = o.x, y0 = o.y; for (let i = 0; i < 60 * 8; i++) w.step();
+  ok(o.x === x0 && o.y === y0, 'ash does not move in a gusty 10 m/s wind', `moved ${Math.hypot(o.x - x0, o.y - y0).toFixed(1)}`); ok(inst.metric('airborne') >= 3, 'while the other leaves still lift', inst.metric('airborne') + ' airborne'); }
 // fire life cycle: validator
 { const camp = L('element.campfire'), smoke = L('element.smoke');
   ok(validateScript(camp).valid, 'the campfire with life-cycle states is valid', validateScript(camp).errors.join(' | '));

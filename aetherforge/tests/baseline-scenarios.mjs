@@ -2,11 +2,11 @@ import fs from 'fs';
 import { World } from '../src/runtime/ScriptRuntime.js';
 const load = id => JSON.parse(fs.readFileSync(new URL(`../scripts/${id}.json`, import.meta.url), 'utf8'));
 const scen = {
-  smokeWind: { ids: ['force.gusty-wind', 'element.smoke'], ctl: { wind: .5, gust: .6, spread: 8, sun: .3 } },
+  smokeWind: { ids: ['force.gusty-wind', 'element.smoke'], ctl: { wind: 0.22, gust: .6, spread: 8, sun: .3 } },
   smokeCalm: { ids: ['force.gusty-wind', 'element.smoke'], ctl: { wind: 0, gust: 0, spread: 12, sun: .3 } },
-  fogDamp:   { ids: ['force.gusty-wind', 'element.fog', 'element.mist'], ctl: { wind: .2, gust: .2, spread: 1, sun: .05, temp: 8 } },
-  leavesWind:{ ids: ['force.gusty-wind', 'object.leaves'], ctl: { wind: .7, gust: .8, spread: 8, sun: .3 } },
-  all:       { ids: ['force.gusty-wind', 'element.smoke', 'element.fog', 'element.mist', 'object.leaves', 'element.fire'], ctl: { wind: .45, gust: .5, spread: 4, sun: .2 } },
+  fogDamp:   { ids: ['force.gusty-wind', 'element.fog', 'element.mist'], ctl: { wind: 0.088, gust: .2, spread: 1, sun: .05, temp: 8 } },
+  leavesWind:{ ids: ['force.gusty-wind', 'object.leaves'], ctl: { wind: 0.308, gust: .8, spread: 8, sun: .3 } },
+  all:       { ids: ['force.gusty-wind', 'element.smoke', 'element.fog', 'element.mist', 'object.leaves', 'element.fire'], ctl: { wind: 0.198, gust: .5, spread: 4, sun: .2 } },
 };
 const out = {};
 for (const [name, sc] of Object.entries(scen)) {

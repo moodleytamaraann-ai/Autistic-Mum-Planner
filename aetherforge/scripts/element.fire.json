@@ -163,7 +163,7 @@
       "name": "flames lean downwind",
       "seconds": 4,
       "setup": {
-        "wind": 0.6,
+        "wind": 0.264,
         "gust": 0,
         "spread": 8,
         "sun": 0.2
@@ -178,7 +178,7 @@
       "name": "throws embers",
       "seconds": 6,
       "setup": {
-        "wind": 0.3,
+        "wind": 0.132,
         "gust": 0,
         "spread": 8,
         "sun": 0.2

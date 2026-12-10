@@ -23,7 +23,7 @@ export const DEFAULT_TAGS = {
 export class World {
   constructor({ seed = 7, tags = DEFAULT_TAGS } = {}) {
     this.seed = seed; this.t = 0; this.steps = 0; this.tags = tags;
-    this.ctl = { wind: .35, dir: 1, gust: .4, temp: 14, spread: 6, sun: .35,   // scene conditions (the weather), set by the user
+    this.ctl = { wind: 0.154, dir: 1, gust: .4, temp: 14, spread: 6, sun: .35,   // scene conditions (the weather), set by the user
       clock: { on: false, hour: 12, dayLength: 120, swing: 6, mean: 14 } };       // day–night cycle: dayLength = real seconds per 24 h
     this.instances = []; this.channels = new Map(); this.blasts = []; this.gustBoost = 0; this.log = [];
     this.obstacles = Object.values(tags).filter(t => t.obstacle).map(t => ({ x: t.x - t.w / 2, w: t.w, h: t.h }));
@@ -77,8 +77,8 @@ function pointOf(world, at) { if (Array.isArray(at)) return { x: at[0], y: at[1]
 // what a script can sense at a point (0..1 scaled, raw values kept)
 export function senseAt(world, x, y, name) {
   switch (name) {
-    case 'wind': { const [u, v] = world.wind(x, y); return clamp(Math.hypot(u, v) / 220); }
-    case 'windUp': { const [, v] = world.wind(x, y); return clamp(-v / 220, -1, 1); }
+    case 'wind': { const [u, v] = world.wind(x, y); return clamp(Math.hypot(u, v) / WIND_CONST.senseFullScale); }
+    case 'windUp': { const [, v] = world.wind(x, y); return clamp(-v / WIND_CONST.senseFullScale, -1, 1); }
     case 'temperature': return clamp((world.temperature(x, y) - 5) / 35);
     case 'humidity': return world.relHumidity(x, y);
     case 'visibility': return world.visibility(x, y);
@@ -109,7 +109,8 @@ function attachCode(inst, world) {
 // Named wind constants. Every value was a literal in the code. Values are unchanged.
 // Labels: ASSUMED = working value with no verified source; ARTISTIC = chosen for the look.
 const WIND_CONST = {
-  fullWindSpeed: 220,       // ASSUMED: simulation px/s at wind control = 1 (Register V035; not m/s)
+  fullWindSpeed: 500,       // CALCULATED (10 Dec 2026, owner decision): wind control 1 = 10 m/s x 50 units/m = 500 units/s. Scene scale 50 units/m (V007), control 0..1 = 0..10 m/s (V035). Was 220 (assumed).
+  senseFullScale: 220,      // ASSUMED: wind speed (units/s) a 'wind' sense reads as 1, i.e. 4.4 m/s at 50 units/m. Unchanged from the old literal so every sense threshold keeps its meaning.
   gustNoise: .45,           // ASSUMED: strength of the random gust term
   gustMin: -.7, gustMax: 1.2,   // ASSUMED: limits of the gust factor
   profileRefHeight: 150,    // ASSUMED: height (sim units) where the wind profile equals 1
@@ -209,7 +210,7 @@ class VolumeEngine {
       const inf = this.mode === 'near' ? w.influence(this.at, x, y) : 1; if (this.mode === 'near' && inf < VOLUME_CONST.nearInfluenceMin) { G[k] -= G[k] * (T.evaporate + VOLUME_CONST.nearEvaporateExtra) * dt; continue; }
       const RH = w.relHumidity(x, y, T.moistureBonus * (this.mode === 'near' ? inf : 0));
       const eff = n => hasR ? applyReactions(this.script, T, n, s => s === 'humidity' ? RH : senseAt(w, x, y, s)) : T[n];
-      G[k] = clamp(G[k] + (eff('condense') * (this.mix ?? 1) * Math.max(0, RH - 1) - eff('evaporate') * Math.max(0, 1 - RH) * G[k] - eff('sunBurnOff') * sun * G[k]) * dt);
+      G[k] = clamp(G[k] + (eff('condense') * (this.mix ?? 1) * Math.max(0, RH - 1) - eff('evaporate') * Math.max(0, 1 - RH) * G[k] - eff('sunBurnOff') * sun * G[k] - (T.windMixing ? eff('windMixing') * Math.max(0, senseAt(w, x, y, 'wind') - eff('windMixingFrom')) * G[k] : 0)) * dt);
     }
     // drift with the wind, settle or lift, light smoothing; the ground is a zero-flux boundary
     const GR = Math.floor(GROUND / CELL) - 1, out = this.tmp, drift = T.driftScale, fall = T.settle;
@@ -463,7 +464,7 @@ class FireEngine {
   }
   step(dt) {
     const T = this.base, w = this.world, R = this.rng, src = this.src, mix = this.mix ?? 1, hasR = (this.script.reactions || []).length > 0;
-    const [wu, wv] = w.wind(src.x, src.y - 8), wind = clamp(Math.hypot(wu, wv) / 220), RH = w.relHumidity(src.x, src.y);
+    const [wu, wv] = w.wind(src.x, src.y - 8), wind = clamp(Math.hypot(wu, wv) / WIND_CONST.senseFullScale), RH = w.relHumidity(src.x, src.y);
     this.damp = clamp((RH - FIRE_CONST.humidityThreshold) / FIRE_CONST.humiditySpan) * T.humidityDamp;
     const sense = n => n === 'humidity' ? RH : n === 'wind' ? wind : senseAt(w, src.x, src.y, n);
     const eff = k => hasR ? applyReactions(this.script, T, k, sense) : T[k];

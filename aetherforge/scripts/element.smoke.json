@@ -109,7 +109,7 @@
       "name": "is carried downwind",
       "seconds": 6,
       "setup": {
-        "wind": 0.6,
+        "wind": 0.264,
         "gust": 0,
         "spread": 8,
         "sun": 0.6

@@ -43,9 +43,10 @@
       "note": "leaves fall slowly"
     },
     "liftThreshold": {
-      "value": 70,
+      "value": 110,
       "label": "assumed",
-      "note": "wind speed needed to lift a dry leaf"
+      "note": "wind speed at the leaf (near the ground) needed to lift a dry leaf; was 70. Calibrated 10 Dec 2026 to the Beaufort scale's land descriptions (WMO; a convention, not a measurement). Wind control 1 = 10 m/s at the 3 m reference height; 10 m Beaufort speeds converted with the log wind law (z0 = 0.03 m, assumed): 10 m speed = 1.26 x the 3 m speed. Result: none lift at 3.8 m/s, some from 5 m/s, all by 7.6 m/s: Beaufort 4 'raises dust and loose paper'.",
+      "unit": "units/s"
     },
     "tumble": {
       "value": 6,
@@ -104,10 +105,10 @@
   ],
   "tests": [
     {
-      "name": "strong gusty wind lifts leaves",
+      "name": "a fresh breeze (Beaufort 5, 9.3 m/s at 10 m) lifts leaves",
       "seconds": 8,
       "setup": {
-        "wind": 0.9,
+        "wind": 0.74,
         "gust": 0.6,
         "spread": 8,
         "sun": 0.7
@@ -119,10 +120,10 @@
       }
     },
     {
-      "name": "calm air leaves them resting",
+      "name": "a light breeze (Beaufort 2, 3.3 m/s at 10 m) leaves them resting",
       "seconds": 8,
       "setup": {
-        "wind": 0.05,
+        "wind": 0.26,
         "gust": 0,
         "spread": 8,
         "sun": 0.7
@@ -137,7 +138,7 @@
       "name": "wet leaves lift less than dry ones",
       "seconds": 8,
       "setup": {
-        "wind": 0.7,
+        "wind": 0.5,
         "gust": 0.4,
         "spread": 1,
         "sun": 0.05
@@ -148,7 +149,7 @@
       },
       "compare": {
         "setup": {
-          "wind": 0.7,
+          "wind": 0.5,
           "gust": 0.4,
           "spread": 8,
           "sun": 0.7
@@ -159,7 +160,7 @@
       "name": "burned by embers from a nearby fire",
       "seconds": 25,
       "setup": {
-        "wind": 0.3,
+        "wind": 0.132,
         "gust": 0.2,
         "spread": 8,
         "sun": 0.3

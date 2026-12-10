@@ -52,6 +52,17 @@
     "obscures": {
       "value": 0.9,
       "label": "assumed"
+    },
+    "windMixing": {
+      "value": 8,
+      "unit": "1/s",
+      "label": "assumed",
+      "note": "Wind mixes fog away. Calibrated 10 Dec 2026 to the Beaufort scale's land descriptions (WMO; a convention, not a measurement). Wind control 1 = 10 m/s at the 3 m reference height; 10 m Beaufort speeds converted with the log wind law (z0 = 0.03 m, assumed): 10 m speed = 1.26 x the 3 m speed. Result: 96% of calm-air fog stays at 1.3 m/s, 73% at 2.5 m/s, 12% at Beaufort 4 (5.5 m/s), matching the convention that fog holds in light winds and disperses from Beaufort 4."
+    },
+    "windMixingFrom": {
+      "value": 0.35,
+      "label": "assumed",
+      "note": "wind sense below which wind does not mix fog away (about 2 m/s at 10 m near the ground)"
     }
   },
   "reactions": [],
@@ -62,7 +73,7 @@
       "setup": {
         "spread": 2.5,
         "sun": 0.1,
-        "wind": 0.1
+        "wind": 0.044
       },
       "measure": "total",
       "expect": {
@@ -76,7 +87,7 @@
       "setup": {
         "spread": 8,
         "sun": 0.9,
-        "wind": 0.1
+        "wind": 0.044
       },
       "measure": "total",
       "expect": {
@@ -90,7 +101,7 @@
       "setup": {
         "spread": 2.5,
         "sun": 0.1,
-        "wind": 0.1
+        "wind": 0.044
       },
       "measure": "lowFraction",
       "expect": {

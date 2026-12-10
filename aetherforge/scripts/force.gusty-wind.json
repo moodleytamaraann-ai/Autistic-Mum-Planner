@@ -53,7 +53,7 @@
       "name": "wind is slower in the sheltered patch behind the rock",
       "seconds": 1,
       "setup": {
-        "wind": 0.5,
+        "wind": 0.22,
         "gust": 0
       },
       "measure": "wakeRatio",
@@ -66,7 +66,7 @@
       "name": "wind is faster higher up",
       "seconds": 1,
       "setup": {
-        "wind": 0.5,
+        "wind": 0.22,
         "gust": 0
       },
       "measure": "windAt:300,100",

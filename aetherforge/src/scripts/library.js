@@ -248,7 +248,7 @@ export const LIBRARY = [
     "name": "retreats from a blast beside it",
     "seconds": 10,
     "setup": {
-     "wind": 0.05,
+     "wind": 0.022,
      "spread": 8,
      "sun": 0.7
     },
@@ -269,7 +269,7 @@ export const LIBRARY = [
     "name": "heads for the shade of the rock in bright light",
     "seconds": 14,
     "setup": {
-     "wind": 0.05,
+     "wind": 0.022,
      "gust": 0,
      "spread": 8,
      "sun": 0.95,
@@ -634,10 +634,10 @@ export const LIBRARY = [
   ],
   "tests": [
    {
-    "name": "land and brace in strong wind",
+    "name": "land and brace in a gentle breeze (Beaufort 3, 5.3 m/s at 10 m)",
     "seconds": 12,
     "setup": {
-     "wind": 0.95,
+     "wind": 0.418,
      "gust": 0.5,
      "spread": 8,
      "sun": 0.7
@@ -652,7 +652,7 @@ export const LIBRARY = [
     "name": "do not brace in calm air",
     "seconds": 12,
     "setup": {
-     "wind": 0.05,
+     "wind": 0.022,
      "gust": 0,
      "spread": 8,
      "sun": 0.7
@@ -667,7 +667,7 @@ export const LIBRARY = [
     "name": "flee a blast beside the lantern",
     "seconds": 6,
     "setup": {
-     "wind": 0.1,
+     "wind": 0.044,
      "gust": 0,
      "spread": 8,
      "sun": 0.2
@@ -689,7 +689,7 @@ export const LIBRARY = [
     "name": "leave smoke that drifts over their roost",
     "seconds": 14,
     "setup": {
-     "wind": 0.25,
+     "wind": 0.11,
      "dir": -1,
      "gust": 0,
      "spread": 8,
@@ -709,7 +709,7 @@ export const LIBRARY = [
     "name": "at dusk near the lantern they are drawn to the light",
     "seconds": 8,
     "setup": {
-     "wind": 0.05,
+     "wind": 0.022,
      "gust": 0,
      "spread": 8,
      "sun": 0.05
@@ -724,7 +724,7 @@ export const LIBRARY = [
     "name": "in daylight they are not drawn to the lantern",
     "seconds": 8,
     "setup": {
-     "wind": 0.05,
+     "wind": 0.022,
      "gust": 0,
      "spread": 8,
      "sun": 0.7
@@ -739,7 +739,7 @@ export const LIBRARY = [
     "name": "a blast beside the lantern makes them flee",
     "seconds": 5,
     "setup": {
-     "wind": 0.1,
+     "wind": 0.044,
      "gust": 0,
      "spread": 8,
      "sun": 0.2
@@ -761,7 +761,7 @@ export const LIBRARY = [
     "name": "they settle again once the blast has passed",
     "seconds": 20,
     "setup": {
-     "wind": 0.1,
+     "wind": 0.044,
      "gust": 0,
      "spread": 8,
      "sun": 0.6
@@ -1127,9 +1127,10 @@ export const LIBRARY = [
     "label": "assumed"
    },
    "flickerHz": {
-    "value": 5,
-    "label": "sample",
-    "note": "SAMPLE ESTIMATE, NOT MEASURED. From the scaling law f = 0.48*sqrt(g/d) at a 0.1 m diameter (4.75 Hz), rounded to 5.0. Replace with a measured value."
+    "value": 2.13,
+    "unit": "Hz",
+    "label": "calculated",
+    "note": "f = 0.48 * sqrt(g / D) with g = 9.81 m/s2 and D = 0.5 m (the agreed fuel bed): 2.13 Hz (Register V013). The law was fitted on pool fires and gas burners 0.2 to 0.4 m; a 0.5 m wood fire is an extrapolation. Replace with a measured flicker of a 0.5 m wood fire."
    },
    "flickerDepth": {
     "value": 0.2,
@@ -1224,7 +1225,7 @@ export const LIBRARY = [
     "name": "flames lean downwind",
     "seconds": 600,
     "setup": {
-     "wind": 0.6,
+     "wind": 0.264,
      "gust": 0,
      "spread": 8,
      "sun": 0.2
@@ -1239,7 +1240,7 @@ export const LIBRARY = [
     "name": "throws embers",
     "seconds": 600,
     "setup": {
-     "wind": 0.3,
+     "wind": 0.132,
      "gust": 0,
      "spread": 8,
      "sun": 0.2
@@ -1516,7 +1517,7 @@ export const LIBRARY = [
     "name": "flames lean downwind",
     "seconds": 4,
     "setup": {
-     "wind": 0.6,
+     "wind": 0.264,
      "gust": 0,
      "spread": 8,
      "sun": 0.2
@@ -1531,7 +1532,7 @@ export const LIBRARY = [
     "name": "throws embers",
     "seconds": 6,
     "setup": {
-     "wind": 0.3,
+     "wind": 0.132,
      "gust": 0,
      "spread": 8,
      "sun": 0.2
@@ -1613,6 +1614,17 @@ export const LIBRARY = [
    "obscures": {
     "value": 0.9,
     "label": "assumed"
+   },
+   "windMixing": {
+    "value": 8,
+    "unit": "1/s",
+    "label": "assumed",
+    "note": "Wind mixes fog away. Calibrated 10 Dec 2026 to the Beaufort scale's land descriptions (WMO; a convention, not a measurement). Wind control 1 = 10 m/s at the 3 m reference height; 10 m Beaufort speeds converted with the log wind law (z0 = 0.03 m, assumed): 10 m speed = 1.26 x the 3 m speed. Result: 96% of calm-air fog stays at 1.3 m/s, 73% at 2.5 m/s, 12% at Beaufort 4 (5.5 m/s), matching the convention that fog holds in light winds and disperses from Beaufort 4."
+   },
+   "windMixingFrom": {
+    "value": 0.35,
+    "label": "assumed",
+    "note": "wind sense below which wind does not mix fog away (about 2 m/s at 10 m near the ground)"
    }
   },
   "reactions": [],
@@ -1623,7 +1635,7 @@ export const LIBRARY = [
     "setup": {
      "spread": 2.5,
      "sun": 0.1,
-     "wind": 0.1
+     "wind": 0.044
     },
     "measure": "total",
     "expect": {
@@ -1637,7 +1649,7 @@ export const LIBRARY = [
     "setup": {
      "spread": 8,
      "sun": 0.9,
-     "wind": 0.1
+     "wind": 0.044
     },
     "measure": "total",
     "expect": {
@@ -1651,7 +1663,7 @@ export const LIBRARY = [
     "setup": {
      "spread": 2.5,
      "sun": 0.1,
-     "wind": 0.1
+     "wind": 0.044
     },
     "measure": "lowFraction",
     "expect": {
@@ -1729,7 +1741,7 @@ export const LIBRARY = [
     "setup": {
      "spread": 3.5,
      "sun": 0.3,
-     "wind": 0.05
+     "wind": 0.022
     },
     "measure": "nearFraction:pond",
     "expect": {
@@ -1854,7 +1866,7 @@ export const LIBRARY = [
     "name": "is carried downwind",
     "seconds": 6,
     "setup": {
-     "wind": 0.6,
+     "wind": 0.264,
      "gust": 0,
      "spread": 8,
      "sun": 0.6
@@ -1955,7 +1967,7 @@ export const LIBRARY = [
     "name": "wind is slower in the sheltered patch behind the rock",
     "seconds": 1,
     "setup": {
-     "wind": 0.5,
+     "wind": 0.22,
      "gust": 0
     },
     "measure": "wakeRatio",
@@ -1968,7 +1980,7 @@ export const LIBRARY = [
     "name": "wind is faster higher up",
     "seconds": 1,
     "setup": {
-     "wind": 0.5,
+     "wind": 0.22,
      "gust": 0
     },
     "measure": "windAt:300,100",
@@ -2027,9 +2039,10 @@ export const LIBRARY = [
     "note": "leaves fall slowly"
    },
    "liftThreshold": {
-    "value": 70,
+    "value": 110,
     "label": "assumed",
-    "note": "wind speed needed to lift a dry leaf"
+    "note": "wind speed at the leaf (near the ground) needed to lift a dry leaf; was 70. Calibrated 10 Dec 2026 to the Beaufort scale's land descriptions (WMO; a convention, not a measurement). Wind control 1 = 10 m/s at the 3 m reference height; 10 m Beaufort speeds converted with the log wind law (z0 = 0.03 m, assumed): 10 m speed = 1.26 x the 3 m speed. Result: none lift at 3.8 m/s, some from 5 m/s, all by 7.6 m/s: Beaufort 4 'raises dust and loose paper'.",
+    "unit": "units/s"
    },
    "tumble": {
     "value": 6,
@@ -2088,10 +2101,10 @@ export const LIBRARY = [
   ],
   "tests": [
    {
-    "name": "strong gusty wind lifts leaves",
+    "name": "a fresh breeze (Beaufort 5, 9.3 m/s at 10 m) lifts leaves",
     "seconds": 8,
     "setup": {
-     "wind": 0.9,
+     "wind": 0.74,
      "gust": 0.6,
      "spread": 8,
      "sun": 0.7
@@ -2103,10 +2116,10 @@ export const LIBRARY = [
     }
    },
    {
-    "name": "calm air leaves them resting",
+    "name": "a light breeze (Beaufort 2, 3.3 m/s at 10 m) leaves them resting",
     "seconds": 8,
     "setup": {
-     "wind": 0.05,
+     "wind": 0.26,
      "gust": 0,
      "spread": 8,
      "sun": 0.7
@@ -2121,7 +2134,7 @@ export const LIBRARY = [
     "name": "wet leaves lift less than dry ones",
     "seconds": 8,
     "setup": {
-     "wind": 0.7,
+     "wind": 0.5,
      "gust": 0.4,
      "spread": 1,
      "sun": 0.05
@@ -2132,7 +2145,7 @@ export const LIBRARY = [
     },
     "compare": {
      "setup": {
-      "wind": 0.7,
+      "wind": 0.5,
       "gust": 0.4,
       "spread": 8,
       "sun": 0.7
@@ -2143,7 +2156,7 @@ export const LIBRARY = [
     "name": "burned by embers from a nearby fire",
     "seconds": 25,
     "setup": {
-     "wind": 0.3,
+     "wind": 0.132,
      "gust": 0.2,
      "spread": 8,
      "sun": 0.3
@@ -2688,7 +2701,7 @@ export const LIBRARY = [
     }
    },
    {
-    "name": "a tree 345 units from the fire is untouched within 10 minutes, even in strong wind",
+    "name": "a tree 345 units from the fire is untouched within 10 minutes, even in a light breeze (Beaufort 2)",
     "seconds": 600,
     "with": [
      "element.campfire"
@@ -2698,7 +2711,7 @@ export const LIBRARY = [
      520
     ],
     "setup": {
-     "wind": 0.6,
+     "wind": 0.264,
      "gust": 0,
      "spread": 8,
      "sun": 0.2
@@ -2720,7 +2733,7 @@ export const LIBRARY = [
      520
     ],
     "setup": {
-     "wind": 0.6,
+     "wind": 0.264,
      "gust": 0,
      "spread": 8,
      "sun": 0.2,
@@ -2728,7 +2741,7 @@ export const LIBRARY = [
     },
     "compare": {
      "setup": {
-      "wind": 0.6,
+      "wind": 0.264,
       "gust": 0,
       "spread": 8,
       "sun": 0.2,
@@ -2745,7 +2758,7 @@ export const LIBRARY = [
     "name": "wind bends branches more than the trunk",
     "seconds": 20,
     "setup": {
-     "wind": 0.6,
+     "wind": 0.264,
      "gust": 0,
      "spread": 8,
      "sun": 0.2
