@@ -574,6 +574,216 @@ export const LIBRARY = [
  {
   "schema": "aetherforge.script",
   "version": "1.0",
+  "id": "element.campfire",
+  "name": "Campfire (wood, 0.5 m, 5 kg)",
+  "revision": 1,
+  "status": "draft",
+  "type": "fire",
+  "defaultOn": false,
+  "description": "A wood campfire of about 0.5 m, with 5 kg of dry pine. First entity to be validated physically. Mass loss 0.003 kg/s is ASSUMED (midpoint of an unverified chat range of 2 to 4.9 g/s). Fuel mass 5 kg is ASSUMED. Flames, embers and smoke use the same settings as element.fire until each is validated.",
+  "author": "AetherForge",
+  "created": "2026-12-09",
+  "setup": {
+   "at": "smokeSource",
+   "fuel": 1,
+   "fuelMass": 5
+  },
+  "senses": [
+   "wind",
+   "humidity",
+   "disturbance"
+  ],
+  "writes": [
+   "heat",
+   "smoke"
+  ],
+  "look": {
+   "draw": "flame",
+   "colour": "#e8843a"
+  },
+  "tendencies": {
+   "heatIntensity": {
+    "value": 0.9,
+    "label": "assumed",
+    "note": "dimensionless 0 to 1 scale of heat given off at full strength. NOT kW. Replace with heat release rate in kW (Register P03)."
+   },
+   "flameParcelRate": {
+    "value": 60,
+    "label": "artistic",
+    "note": "flame parcels per second at full heat"
+   },
+   "flameLaunchScale": {
+    "value": 70,
+    "unit": "px",
+    "label": "artistic",
+    "note": "launch speed scale of flame parcels, in px, not a height. The flame height is measured (flameHeight measurement). Replace with physical flame length (Register P06)."
+   },
+   "buoyancy": {
+    "value": 160,
+    "unit": "px/s2",
+    "label": "assumed",
+    "note": "upward acceleration of the hot gas"
+   },
+   "windLean": {
+    "value": 0.6,
+    "label": "assumed",
+    "note": "how far the wind bends the flames"
+   },
+   "humidityDamp": {
+    "value": 0.7,
+    "label": "assumed",
+    "note": "how much damp air reduces the heat and the flame size"
+   },
+   "emberRate": {
+    "value": 2.5,
+    "label": "assumed",
+    "note": "embers thrown per second at full heat"
+   },
+   "emberLife": {
+    "value": 5,
+    "unit": "s",
+    "label": "assumed",
+    "note": "how long an ember keeps glowing"
+   },
+   "emberHeat": {
+    "value": 0.6,
+    "label": "assumed",
+    "note": "heat a fresh ember gives to what it touches"
+   },
+   "smokeYield": {
+    "value": 0.35,
+    "label": "assumed",
+    "note": "how much smoke the fire gives off"
+   },
+   "turbulence": {
+    "value": 40,
+    "unit": "px/s",
+    "label": "artistic"
+   },
+   "heatRadius": {
+    "value": 26,
+    "unit": "px",
+    "label": "assumed"
+   },
+   "flickerHz": {
+    "value": 5,
+    "label": "sample",
+    "note": "SAMPLE ESTIMATE, NOT MEASURED. From the scaling law f = 0.48*sqrt(g/d) at a 0.1 m diameter (4.75 Hz), rounded to 5.0. Replace with a measured value."
+   },
+   "flickerDepth": {
+    "value": 0.2,
+    "label": "assumed",
+    "note": "how much the flame height swings with the flicker"
+   },
+   "massLossRate": {
+    "value": 0.003,
+    "unit": "kg/s",
+    "label": "assumed",
+    "note": "ASSUMED: midpoint of 2 to 4.9 g/s from an unverified source range (Register P01). Replace with a measured value."
+   }
+  },
+  "reactions": [
+   {
+    "when": {
+     "sense": "humidity",
+     "above": 0.85
+    },
+    "change": {
+     "tendency": "flameLaunchScale",
+     "times": 0.7
+    },
+    "label": "assumed",
+    "note": "damp air shortens flames"
+   }
+  ],
+  "tests": [
+   {
+    "name": "flames rise in still air",
+    "seconds": 4,
+    "setup": {
+     "wind": 0,
+     "gust": 0,
+     "spread": 8,
+     "sun": 0.2
+    },
+    "measure": "flameHeight",
+    "expect": {
+     "op": ">",
+     "value": 12
+    }
+   },
+   {
+    "name": "flames are shorter in damp air",
+    "seconds": 4,
+    "setup": {
+     "wind": 0,
+     "gust": 0,
+     "spread": 12,
+     "sun": 0.2
+    },
+    "measure": "flameHeight",
+    "expect": {
+     "op": ">"
+    },
+    "compare": {
+     "setup": {
+      "wind": 0,
+      "gust": 0,
+      "spread": 1.5,
+      "sun": 0.2
+     }
+    }
+   },
+   {
+    "name": "flames lean downwind",
+    "seconds": 4,
+    "setup": {
+     "wind": 0.6,
+     "gust": 0,
+     "spread": 8,
+     "sun": 0.2
+    },
+    "measure": "leanX",
+    "expect": {
+     "op": ">",
+     "value": 6
+    }
+   },
+   {
+    "name": "throws embers",
+    "seconds": 6,
+    "setup": {
+     "wind": 0.3,
+     "gust": 0,
+     "spread": 8,
+     "sun": 0.2
+    },
+    "measure": "embers",
+    "expect": {
+     "op": ">=",
+     "value": 3
+    }
+   },
+   {
+    "name": "still burning after 40 s (mass model)",
+    "seconds": 40,
+    "setup": {
+     "wind": 0,
+     "gust": 0,
+     "spread": 8,
+     "sun": 0.2
+    },
+    "measure": "fuel",
+    "expect": {
+     "op": ">",
+     "value": 0.9
+    }
+   }
+  ]
+ },
+ {
+  "schema": "aetherforge.script",
+  "version": "1.0",
   "id": "element.fire",
   "name": "Fire",
   "revision": 1,

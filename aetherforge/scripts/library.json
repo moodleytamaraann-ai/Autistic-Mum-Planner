@@ -10,6 +10,7 @@
   "scripts": [
     "creature.gecko",
     "creature.moth",
+    "element.campfire",
     "element.fire",
     "element.fog",
     "element.mist",

@@ -264,6 +264,7 @@ class FireEngine {
     const s = script.setup || {};
     this.src = { ...pointOf(world, s.at || 'smokeSource') };
     this.fuel = clamp(s.fuel ?? 1, 0, 1); this.stage = this.fuel > .02 ? 'flame' : 'out';
+    this.fuelMass = s.fuelMass ?? null;   // kg. If given, fuel is burned by mass (massLossRate, kg/s); otherwise by the fraction burnRate.
     this.heatNow = 0; this.damp = 0; this.p = []; this.acc = 0; this.emberAcc = 0;
     this.flameScale = 1;   // RENDER ONLY: set from the element mixer. Scales how the flame is drawn, never the physics.
     this.clock = 0;        // seconds, for the flicker
@@ -276,7 +277,11 @@ class FireEngine {
     const sense = n => n === 'humidity' ? RH : n === 'wind' ? wind : senseAt(w, src.x, src.y, n);
     const eff = k => hasR ? applyReactions(this.script, T, k, sense) : T[k];
     // 1. burn: fuel is used up faster in wind, and only when it has any left
-    if (this.fuel > 0) this.fuel = Math.max(0, this.fuel - T.burnRate * mix * (1 + wind * FIRE_CONST.windBurnFactor) * dt);
+    if (this.fuel > 0) {
+      const windUse = 1 + wind * FIRE_CONST.windBurnFactor;
+      this.fuel = this.fuelMass ? Math.max(0, this.fuel - T.massLossRate * mix * windUse * dt / this.fuelMass)   // mass model: kg/s over the fuel mass
+                                : Math.max(0, this.fuel - T.burnRate * mix * windUse * dt);                       // fraction model (unchanged)
+    }
     this.stage = this.fuel <= FIRE_CONST.outFuel ? 'out' : this.fuel < FIRE_CONST.smoulderFuel ? 'smoulder' : 'flame';
     const live = this.stage === 'flame' ? 1 : this.stage === 'smoulder' ? FIRE_CONST.smoulderLive : 0;
     const heat = clamp(live * this.fuel * eff('heatIntensity') * (1 - this.damp) * mix, 0, 1);

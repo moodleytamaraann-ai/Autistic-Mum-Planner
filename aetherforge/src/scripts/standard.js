@@ -94,6 +94,7 @@ export const TYPES = {
     meaning: 'a burning source: uses its fuel, throws flames and embers, gives off heat and smoke, and can set light material alight',
     tendencies: {
       burnRate: T('1/s', 0, .5, .04, 'fraction of the fuel used per second'),
+      massLossRate: T('kg/s', 0, .05, .003, 'mass of fuel burned per second (used when setup.fuelMass is given)'),
       flickerHz: T('Hz', .5, 20, 5, 'flicker rate of the flames (sample estimate until measured)'),
       flickerDepth: T('', 0, .5, .2, 'how much the flame height swings with the flicker'),
       heatIntensity: T('', 0, 1, .9, 'dimensionless 0 to 1 heat intensity at full strength (not kW)'),
