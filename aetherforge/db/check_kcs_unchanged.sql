@@ -10,3 +10,7 @@ select
   (select count(*) from kcs.knowledge_items)          as knowledge_items,
   (select count(*) from kcs.knowledge_relationships)  as relationships,
   (select count(*) from kcs.knowledge_sources)        as sources;
+
+-- Result before and after migration 001 (10 Dec 2026), identical:
+-- kcs_tables 24 · columns f65733ea4036bf23ae9ada742b1d07a9 · policies 2d86bdabbc06ffea4f9314336640522a
+-- grants 4c5096e2a602fe26e3a04e8c844f5ff2 · knowledge_items 33 · relationships 57 · sources 77

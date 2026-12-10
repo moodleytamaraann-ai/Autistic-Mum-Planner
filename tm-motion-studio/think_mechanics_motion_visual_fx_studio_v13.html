@@ -1962,9 +1962,10 @@
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // ../../../tmp/claude-0/s/584955444414/scratchpad/mstudio/entry_v2.js
-  var entry_v2_exports = {};
-  __export(entry_v2_exports, {
+  // aetherforge/tools/studio-entry.js
+  var studio_entry_exports = {};
+  __export(studio_entry_exports, {
+    BRAIN_RECORD: () => BRAIN_RECORD,
     DT: () => DT,
     LIBRARY: () => LIBRARY,
     RUNTIME_VERSION: () => RUNTIME_VERSION,
@@ -6687,7 +6688,10 @@
       ]
     }
   ];
-  return __toCommonJS(entry_v2_exports);
+
+  // aetherforge/src/scripts/brainRecord.js
+  var BRAIN_RECORD = { "recorded": "2026-12-10", "scripts": [{ "id": "creature.gecko", "revision": 1, "hash": "53361e14b4da8673c0a8a360a6d0dd27694a13b4d945bd4d4ce063ba78a4b96b" }, { "id": "creature.moth", "revision": 1, "hash": "4c895489fe822d226b4886408c8ea43cb194f7238da3985a8756f29f0f8bc835" }, { "id": "element.campfire", "revision": 1, "hash": "07801b54fb3f0034fbc4966d4f3c599e58a5c4b440c4d15ebe01fb1f9a9531a4" }, { "id": "element.fire", "revision": 1, "hash": "fbc2013cdee6bae973ce8996b3e610ce05707022afdc33a8766cf4a8c2b828fa" }, { "id": "element.fog", "revision": 1, "hash": "424341c1d7fe4e9b703b99b8fc34603c7255a2a56f84416818dde41177cce621" }, { "id": "element.mist", "revision": 1, "hash": "b904bf59566e585e18720a947f3f881e9ceb8db42c30898564757ca9ecac16cf" }, { "id": "element.smoke", "revision": 1, "hash": "cadfd7da4816d1523eedf3fdb83975fd8f209b1664f62572878c78b7445d2a35" }, { "id": "force.gusty-wind", "revision": 1, "hash": "5221dcdcb1c690555256c3ef5375dc2ed68a191c5000b21600c5625288f5d6df" }, { "id": "object.leaves", "revision": 1, "hash": "8df4988ebcfa0df7fe7cda8a0ab4c67b30cfd94a689eee767e79183091efdeae" }, { "id": "structure.tree", "revision": 1, "hash": "8fc3e7c588c31187a65ca10943aa2f76ea38a1da95d54fe8e2d74d52f89ab1f9" }] };
+  return __toCommonJS(studio_entry_exports);
 })();</script>
   <script>
     const STAGE_W = 1280;
@@ -14012,7 +14016,7 @@
       var panel = document.getElementById('behaviourRack');
       panel.innerHTML = '<div style="font-weight:700;color:#38bdf8;margin-bottom:6px">Behaviour: Fire (SAMPLE data)</div>' +
         '<label style="display:block;margin-bottom:6px">Fire <select id="afFireType" style="width:100%;background:#111827;color:#c4ccd4;border:1px solid #2c3238;border-radius:6px;padding:3px"><option value="element.fire">Test fire (burns out in about 25 s)</option><option value="element.campfire">Campfire pit 0.5 m, 5 kg (grows for about 3 min, out at about 28 min; assumed values)</option></select></label>' +
-        '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="afFireOn"> Run fire script</label>' +
+        '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="afFireOn"> Run behaviour scene</label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afWind" checked> Studio wind drives the fire</label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afLoop"> Loop: restart after burn-out (for testing)</label>' +
         '<label style="display:block;margin-top:6px">Flame size <span id="afFireSizeO">100%</span><input type="range" id="afFireSize" min="50" max="250" value="100" style="width:100%"></label>' +
@@ -14022,16 +14026,29 @@
         '<div style="font-weight:700;color:#38bdf8;margin:10px 0 4px">Scene elements (behaviour scripts)</div>' +
         '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="afTree"> Tree near the fire</label>' +
         '<label style="display:block;margin-top:4px">Tree distance from the fire <span id="afTreeDistO">50</span> units<input type="range" id="afTreeDist" min="25" max="400" value="50" style="width:100%"></label>' +
-        '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afSmoke"> Smoke from the fire</label>' +
+        '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afLeaves"> Dry leaves on the ground (they lift in wind, scorch and burn)</label><label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afMoths"> Moths around a lantern (drawn to it at dusk, flee a blast, singed by flame)</label><div style="margin:2px 0 4px 22px;color:#6b8794;font-size:11px">Moths are drawn to the lantern only when it is dusk: lower the Studio sun or use a dusk preset. They avoid smoke.</div><label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afSmoke"> Smoke from the fire</label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afFog"> Ground fog</label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afGusty"> Gusty wind script instead of uniform studio wind</label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afEnv" checked> Studio environment drives the scene (temperature, humidity, sun)</label>' +
         '<button id="afExport" style="margin-top:8px;width:100%">Export fire log (CSV)</button>' +
-        '<div id="afFireStatus" style="margin-top:6px;color:#91a8b3">off</div>';
+        '<div id="afFireStatus" style="margin-top:6px;color:#91a8b3">off</div><div id="afBrain" style="margin-top:4px;color:#6b8794;font-size:11px">Brain record: checking…</div>';
       var $a = function (id) { return document.getElementById(id); };
       var world = null, fire = null, tree = null, on = false, acc = 0, lastTs = null, frames = 0, rows = [], recording = false, msgUntil = 0, outSince = 0, cycles = 0;
       function say(t) { $a('afFireStatus').textContent = t; msgUntil = Date.now() + 5000; }   // a message stays 5 s, then the live status returns
 
+      // Brain record: the Brain (Supabase schema aetherforge) holds each script's versions, evidence labels and test results, recorded from the backend.
+      // The page carries the fingerprint of each recorded script (AF.BRAIN_RECORD) and checks it against the scripts it runs. No connection is made.
+      (function () {
+        var el = document.getElementById('afBrain'), R = AF.BRAIN_RECORD;
+        function canon(v) { return Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + canon(v[k]); }).join(',') + '}' : JSON.stringify(v); }
+        function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return b.toString(16).padStart(2, '0'); }).join(''); }
+        if (!el || !R || !window.crypto || !crypto.subtle) { if (el) el.textContent = 'Brain record: not checked in this browser'; return; }
+        Promise.all(AF.LIBRARY.map(function (sc) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(canon(sc))).then(function (d) { var rec = R.scripts.filter(function (r) { return r.id === sc.id; })[0]; return { id: sc.id, ok: !!rec && rec.hash === hex(d), rev: rec ? rec.revision : null }; }); })).then(function (rows) {
+          var ok = rows.filter(function (r) { return r.ok; }).length, bad = rows.filter(function (r) { return !r.ok; }).map(function (r) { return r.id; });
+          el.textContent = 'Brain record: ' + ok + ' of ' + rows.length + ' scripts match their recorded versions (recorded ' + R.recorded + ')' + (bad.length ? ' · not yet recorded: ' + bad.join(', ') : '');
+          el.style.color = bad.length ? '#d9a441' : '#6b8794'; el.title = rows.map(function (r) { return r.id + ' revision ' + r.rev + (r.ok ? '' : ' (changed)'); }).join('\n');
+        }).catch(function () { el.textContent = 'Brain record: not checked in this browser'; });
+      })();
       function windMs() {   // the Studio's one wind reading (ENV.currentWindMs), capped at the behaviour scene's 10 m/s
         if (!$a('afWind').checked) return 0;
         var u = (typeof ENV !== 'undefined' && ENV.currentWindMs) ? ENV.currentWindMs() : Math.max(-1, Math.min(1, state.cgi.wind)) * WIND_MAX_MS;
@@ -14050,6 +14067,8 @@
           windAt: function () { return [windU(), 0]; }, publicState: function () { return {}; } });
         if ($a('afSmoke').checked) { var sm = lib('element.smoke'); sm.setup = Object.assign({}, sm.setup, { at: [fx, GROUND_RT - 12] }); world.add(sm); }
         if ($a('afFog').checked) world.add(lib('element.fog'));
+        if ($a('afLeaves').checked) world.add(lib('object.leaves'));
+        if ($a('afMoths').checked) world.add(lib('creature.moth'));
         tree = null;
         if ($a('afTree').checked) { var d = +$a('afTreeDist').value, tx = fx + d <= RT_W - 20 ? fx + d : fx - d, tr = lib('structure.tree'); tr.setup = Object.assign({}, tr.setup, { at: [tx, GROUND_RT] }); tree = world.add(tr); }
         fire = world.get(fid);
@@ -14115,7 +14134,29 @@
           ctx.restore();
         }
       }
+      // Leaves and moths: drawn by their state (artistic looks; the simulation never reads them). Same looks as the AetherForge Live scene.
+      function drawLeaves(ctx, k, ox, oy) {
+        var lv = world.get('object.leaves'); if (!lv) return; var size = lv.base.size;
+        for (var i = 0; i < lv.bodies.length; i++) { var o = lv.bodies[i], st = o.fsm ? o.fsm.state : 'dry', x = ox + o.x * k, y = oy + (o.y - size * .3) * k;
+          if (st === 'ash') { ctx.fillStyle = 'rgba(120,120,120,.55)'; ctx.beginPath(); ctx.ellipse(x, oy + o.y * k, size * .45 * k, size * .2 * k, 0, 0, 6.3); ctx.fill(); continue; }
+          var c = st === 'wet' ? '90,74,42' : st === 'smouldering' ? '150,60,30' : st === 'flaming' ? '255,150,60' : '201,138,58';
+          ctx.save(); ctx.translate(x, y); ctx.rotate(o.ang); ctx.fillStyle = 'rgb(' + c + ')'; ctx.beginPath(); ctx.ellipse(0, 0, size * .9 * k, size * .45 * k, 0, 0, 6.3); ctx.fill();
+          ctx.strokeStyle = 'rgba(80,45,20,.7)'; ctx.lineWidth = Math.max(1, k); ctx.beginPath(); ctx.moveTo(-size * .9 * k, 0); ctx.lineTo(size * .9 * k, 0); ctx.stroke(); ctx.restore();
+          if (st === 'flaming' || st === 'smouldering') { var fl = st === 'flaming', r = size * (fl ? 2.2 : 1.4) * k, g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, fl ? 'rgba(255,200,90,.85)' : 'rgba(210,80,30,.55)'); g.addColorStop(1, 'rgba(255,120,30,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - (fl ? r * .3 : 0), r, 0, 6.3); ctx.fill(); }
+        }
+      }
+      function drawMoths(ctx, k, ox, oy) {
+        var mo = world.get('creature.moth'); if (!mo) return;
+        var L = world.tag('lantern') || { x: 520, y: 360 }, lx = ox + L.x * k, ly = oy + L.y * k, lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, 70 * k);   // the lantern the moths gather at
+        lg.addColorStop(0, 'rgba(255,225,150,.55)'); lg.addColorStop(1, 'rgba(255,200,100,0)'); ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly, 70 * k, 0, 6.3); ctx.fill();
+        ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.arc(lx, ly, 4 * k, 0, 6.3); ctx.fill();
+        for (var i = 0; i < mo.individuals.length; i++) { var m = mo.individuals[i], st = m.fsm ? m.fsm.state : 'resting', flap = Math.sin(m.phase) * (m.behaviourId === 'brace' || m.behaviourId === 'roost' ? .25 : 1);
+          ctx.save(); ctx.translate(ox + m.x * k, oy + m.y * k); ctx.scale(k * 1.2, k * 1.2); ctx.fillStyle = st === 'singed' ? 'rgba(200,150,110,.92)' : 'rgba(232,226,204,.92)';
+          ctx.beginPath(); ctx.ellipse(-5, -2, 8, 4 + 4 * flap, -.5, 0, 6.3); ctx.fill(); ctx.beginPath(); ctx.ellipse(5, -2, 8, 4 + 4 * flap, .5, 0, 6.3); ctx.fill();
+          ctx.fillStyle = '#6b5f48'; ctx.beginPath(); ctx.ellipse(0, 1, 2, 5, 0, 0, 6.3); ctx.fill(); ctx.restore(); }
+      }
       function drawFront(ctx, k, ox, oy) {
+        drawMoths(ctx, k, ox, oy);
         var sm = world.get('element.smoke'); if (!sm) return;
         for (var i = 0; i < sm.p.length; i++) { var p = sm.p[i], life = sm.base.life, al = Math.max(0, 1 - p.age / life) * .22, r = (p.size + p.age * sm.base.growth) * k; if (al <= 0) continue; ctx.fillStyle = 'rgba(150,150,155,' + al.toFixed(3) + ')'; ctx.beginPath(); ctx.arc(ox + p.x * k, oy + p.y * k, r, 0, 6.2832); ctx.fill(); }
       }
@@ -14123,6 +14164,7 @@
         var ctx = cv.getContext('2d');
         var k = Math.min(cv.width / RT_W, cv.height / RT_H), ox = (cv.width - RT_W * k) / 2, oy = cv.height - RT_H * k;
         drawBack(ctx, k, ox, oy);
+        drawLeaves(ctx, k, ox, oy);
         if ($a('afLight').checked && fire.heatNow > 0) {
           // light = the runtime's own heat output (fire.heatNow, 0..1) turned into a warm glow at the source.
           // Radius and colour are ARTISTIC; the glow follows the heat, so it dims as the fuel burns out.
@@ -14173,7 +14215,7 @@
       $a('afSrcX').addEventListener('input', function (e) { $a('afSrcXO').textContent = e.target.value; });
       $a('afLightS').addEventListener('input', function (e) { $a('afLightO').textContent = e.target.value + '%'; });
       // scene elements: changing them restarts the scene with the new set of scripts
-      ['afTree', 'afSmoke', 'afFog', 'afGusty'].forEach(function (id) { $a(id).addEventListener('change', function () { world = null; fire = null; tree = null; if (on) build(); cycles = 0; outSince = 0; }); });
+      ['afTree', 'afSmoke', 'afFog', 'afGusty', 'afLeaves', 'afMoths'].forEach(function (id) { $a(id).addEventListener('change', function () { world = null; fire = null; tree = null; if (on) build(); cycles = 0; outSince = 0; }); });
       $a('afTreeDist').addEventListener('input', function (e) { $a('afTreeDistO').textContent = e.target.value; });
       $a('afTreeDist').addEventListener('change', function () { if ($a('afTree').checked) { world = null; fire = null; tree = null; if (on) build(); } });
       // Save through the viewer's downloads capability (a plain download link does nothing in the artifact viewer).
