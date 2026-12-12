@@ -1968,6 +1968,7 @@
     BRAIN_RECORD: () => BRAIN_RECORD,
     DT: () => DT,
     LIBRARY: () => LIBRARY,
+    NEURAL_DB: () => NEURAL_DB,
     RUNTIME_VERSION: () => RUNTIME_VERSION,
     World: () => World
   });
@@ -6691,6 +6692,474 @@
 
   // aetherforge/src/scripts/brainRecord.js
   var BRAIN_RECORD = { "recorded": "2026-12-10", "scripts": [{ "id": "creature.gecko", "revision": 1, "hash": "53361e14b4da8673c0a8a360a6d0dd27694a13b4d945bd4d4ce063ba78a4b96b" }, { "id": "creature.moth", "revision": 1, "hash": "4c895489fe822d226b4886408c8ea43cb194f7238da3985a8756f29f0f8bc835" }, { "id": "element.campfire", "revision": 1, "hash": "07801b54fb3f0034fbc4966d4f3c599e58a5c4b440c4d15ebe01fb1f9a9531a4" }, { "id": "element.fire", "revision": 1, "hash": "fbc2013cdee6bae973ce8996b3e610ce05707022afdc33a8766cf4a8c2b828fa" }, { "id": "element.fog", "revision": 1, "hash": "424341c1d7fe4e9b703b99b8fc34603c7255a2a56f84416818dde41177cce621" }, { "id": "element.mist", "revision": 1, "hash": "b904bf59566e585e18720a947f3f881e9ceb8db42c30898564757ca9ecac16cf" }, { "id": "element.smoke", "revision": 1, "hash": "cadfd7da4816d1523eedf3fdb83975fd8f209b1664f62572878c78b7445d2a35" }, { "id": "force.gusty-wind", "revision": 1, "hash": "5221dcdcb1c690555256c3ef5375dc2ed68a191c5000b21600c5625288f5d6df" }, { "id": "object.leaves", "revision": 1, "hash": "8df4988ebcfa0df7fe7cda8a0ab4c67b30cfd94a689eee767e79183091efdeae" }, { "id": "structure.tree", "revision": 1, "hash": "8fc3e7c588c31187a65ca10943aa2f76ea38a1da95d54fe8e2d74d52f89ab1f9" }] };
+
+  // aetherforge/src/scripts/neuralDb.js
+  var NEURAL_DB = {
+    "source": "tm_neural_db_v6.db",
+    "connectors": [
+      {
+        "connector_id": "CONN:HUB_V6_CORE",
+        "status": "ACTIVE",
+        "sync_mode": "ACTIVE"
+      },
+      {
+        "connector_id": "CONN:AETHER_V2",
+        "status": "READY_UNWIRED",
+        "sync_mode": "STANDBY"
+      },
+      {
+        "connector_id": "CONN:FLICKER_STATES",
+        "status": "READY_UNWIRED",
+        "sync_mode": "STANDBY"
+      },
+      {
+        "connector_id": "CONN:OPS_GOVERNANCE",
+        "status": "ACTIVE",
+        "sync_mode": "ACTIVE"
+      }
+    ],
+    "app": [
+      {
+        "app_id": "APP:AETHERFORGE_STUDIO",
+        "app_name": "TM Motion Studio",
+        "latency_budget_ms": 16,
+        "lifecycle_stage": "ACTIVE_BUILD"
+      }
+    ],
+    "bindings": [
+      {
+        "binding_id": "BIND:AETHER:01_HARMONIC",
+        "binding_role": "CORE_ENGINE",
+        "is_required": 1,
+        "execution_order": 1,
+        "target": "Second-Order Damped Harmonic Stabilizer",
+        "config": {
+          "zeta_min": 0.7
+        },
+        "config_fixed": false
+      },
+      {
+        "binding_id": "BIND:AETHER:02_SLEW",
+        "binding_role": "GUARDRAIL",
+        "is_required": 1,
+        "execution_order": 2,
+        "target": "Slew-Rate & Step-Jump Limiter",
+        "config": {
+          "max_delta_hz": 1.5
+        },
+        "config_fixed": false
+      },
+      {
+        "binding_id": "BIND:AETHER:03_EMA",
+        "binding_role": "EXTENSION_HOOK",
+        "is_required": 0,
+        "execution_order": 3,
+        "target": "First-Order Exponential Moving Average Filter",
+        "config": {
+          "alpha": 0.35
+        },
+        "config_fixed": false
+      },
+      {
+        "binding_id": "BIND:AETHER:04_DEADBAND",
+        "binding_role": "GUARDRAIL",
+        "is_required": 0,
+        "execution_order": 4,
+        "target": "Micro-Jitter Deadband & Intentional Delta Pass",
+        "config": {
+          "deadband_eps": 0.05
+        },
+        "config_fixed": false
+      },
+      {
+        "binding_id": "BIND:AETHER:05_ACCEL",
+        "binding_role": "CORE_ENGINE",
+        "is_required": 0,
+        "execution_order": 5,
+        "target": "Route & Force Acceleration Envelope Limiter",
+        "config": {
+          "max_accel": 25
+        },
+        "config_fixed": false
+      },
+      {
+        "binding_id": "BIND:AETHER:06_ROUTE_ARC",
+        "binding_role": "EXTENSION_HOOK",
+        "is_required": 0,
+        "execution_order": 6,
+        "target": "Spline Arc-Length Progress & Ease Ratio",
+        "config": {
+          "clamp_0_1": true
+        },
+        "config_fixed": true
+      },
+      {
+        "binding_id": "BIND:AETHER:07_SCENE_COH",
+        "binding_role": "PACING_MODULATOR",
+        "is_required": 0,
+        "execution_order": 7,
+        "target": "TM Motion Scene, Atmosphere & Route Coherence State",
+        "config": {
+          "check_coherence": true
+        },
+        "config_fixed": true
+      },
+      {
+        "binding_id": "BIND:AETHER:08_TONEMAP",
+        "binding_role": "CORE_ENGINE",
+        "is_required": 0,
+        "execution_order": 8,
+        "target": "Highlight Roll-Off & Exposure Tone Curve",
+        "config": {
+          "clamp_0_1": true
+        },
+        "config_fixed": true
+      },
+      {
+        "binding_id": "BIND:AETHER:09_DOF_COC",
+        "binding_role": "EXTENSION_HOOK",
+        "is_required": 0,
+        "execution_order": 9,
+        "target": "2.5D Depth Circle-of-Confusion Bokeh Radius",
+        "config": {
+          "dof_gain": 0.18,
+          "max_coc": 0.2
+        },
+        "config_fixed": false
+      },
+      {
+        "binding_id": "BIND:AETHER:10_SHUTTER_BLUR",
+        "binding_role": "PACING_MODULATOR",
+        "is_required": 0,
+        "execution_order": 10,
+        "target": "Velocity-to-Shutter-Angle Motion Blur Factor",
+        "config": {
+          "shutter_deg": 180,
+          "v_ref": 5,
+          "max_blur": 0.85
+        },
+        "config_fixed": false
+      }
+    ],
+    "equations": [
+      {
+        "equation_id": "EQ:CONTROL:ACCEL_ENVELOPE",
+        "formula_family": "RATE_CLAMP",
+        "latex_expr": "v_{t+\\Delta t} = v_t + \\mathrm{clamp}\\left(\\frac{v_{\\mathrm{target}} - v_t}{\\Delta t}, -a_{\\max}, +a_{\\max}\\right)\\Delta t",
+        "python_expr": "v_curr + max(-max_accel, min(max_accel, (v_target - v_curr) / max(dt, 1e-6))) * dt",
+        "hard_bounds": {
+          "max_accel_default": 25
+        },
+        "cost_tier": "FAST_TICK"
+      },
+      {
+        "equation_id": "EQ:CONTROL:ADAPTIVE_DEADBAND",
+        "formula_family": "RATE_CLAMP",
+        "latex_expr": "y_t = y_{t-1} \\text{ if } |x_t - y_{t-1}| < \\epsilon_{\\mathrm{db}} \\text{ else } x_t",
+        "python_expr": "y_prev if abs(target_val - y_prev) < deadband_eps else target_val",
+        "hard_bounds": {
+          "max_deadband_eps": 0.5,
+          "min_deadband_eps": 0.01
+        },
+        "cost_tier": "FAST_TICK"
+      },
+      {
+        "equation_id": "EQ:CONTROL:DAMPED_HARMONIC",
+        "formula_family": "SECOND_ORDER_DAMPED",
+        "latex_expr": "x_{t+\\Delta t} = x_t + \\Delta t\\left(v_t + \\Delta t(\\omega_n^2(u - x_t) - 2\\zeta\\omega_n v_t)\\right)",
+        "python_expr": "x + dt * (v + dt * ((wn ** 2) * (u - x) - 2.0 * zeta * wn * v))",
+        "hard_bounds": {
+          "zeta_max": 1.2,
+          "zeta_min": 0.7
+        },
+        "cost_tier": "FAST_TICK"
+      },
+      {
+        "equation_id": "EQ:CONTROL:EMA_LOWPASS",
+        "formula_family": "FIRST_ORDER_LOWPASS",
+        "latex_expr": "y_t = \\alpha x_t + (1 - \\alpha) y_{t-1}",
+        "python_expr": "alpha * x_t + (1.0 - alpha) * y_prev",
+        "hard_bounds": {
+          "alpha_max": 0.85,
+          "alpha_min": 0.05
+        },
+        "cost_tier": "FAST_TICK"
+      },
+      {
+        "equation_id": "EQ:CONTROL:ROUTE_ARC_PACING",
+        "formula_family": "RATIO_UTILIZATION",
+        "latex_expr": "s_{\\mathrm{norm}} = \\mathrm{clamp}\\left(\\frac{d_{\\mathrm{arc}}}{L_{\\mathrm{total}}}, 0.0, 1.0\\right)",
+        "python_expr": "min(1.0, max(0.0, arc_dist / max(total_length, 1e-6)))",
+        "hard_bounds": {
+          "max_progress": 1,
+          "min_progress": 0
+        },
+        "cost_tier": "FAST_TICK"
+      },
+      {
+        "equation_id": "EQ:CONTROL:SLEW_RATE_LIMITER",
+        "formula_family": "RATE_CLAMP",
+        "latex_expr": "y_t = y_{t-1} + \\mathrm{clamp}(x_t - y_{t-1}, -\\Delta_{\\max}, +\\Delta_{\\max})",
+        "python_expr": "y_prev + max(-max_delta, min(max_delta, x_t - y_prev))",
+        "hard_bounds": {
+          "max_delta_hz": 1.5
+        },
+        "cost_tier": "FAST_TICK"
+      },
+      {
+        "equation_id": "EQ:MOTION:SHUTTER_BLUR_FACTOR",
+        "formula_family": "RATIO_UTILIZATION",
+        "latex_expr": "b_{\\mathrm{shutter}} = \\mathrm{clamp}\\left(\\frac{\\theta_{\\mathrm{shutter}}}{360.0} \\cdot \\frac{|v_{\\mathrm{motion}}|}{v_{\\mathrm{ref}}}, 0.0, b_{\\max}\\right)",
+        "python_expr": "min(max_blur, max(0.0, (shutter_deg / 360.0) * (abs(v_motion) / max(v_ref, 1e-6))))",
+        "hard_bounds": {
+          "max_blur_default": 1,
+          "min_blur": 0
+        },
+        "cost_tier": "FAST_TICK"
+      },
+      {
+        "equation_id": "EQ:OPTICS:ACES_TONEMAP_ROLLOFF",
+        "formula_family": "RATIO_UTILIZATION",
+        "latex_expr": "L_{\\mathrm{out}} = \\mathrm{clamp}\\left(\\frac{x(2.51x + 0.03)}{x(2.43x + 0.59) + 0.14}, 0.0, 1.0\\right)",
+        "python_expr": "min(1.0, max(0.0, (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)))",
+        "hard_bounds": {
+          "max_luma": 1,
+          "min_luma": 0
+        },
+        "cost_tier": "FAST_TICK"
+      },
+      {
+        "equation_id": "EQ:OPTICS:DEPTH_COC_RADIUS",
+        "formula_family": "RATIO_UTILIZATION",
+        "latex_expr": "c_{\\mathrm{bokeh}} = \\min\\left(c_{\\max},\\; k_{\\mathrm{dof}} \\cdot \\frac{|z_{\\mathrm{layer}} - z_{\\mathrm{focus}}|}{\\max(z_{\\mathrm{layer}}, \\epsilon)}\\right)",
+        "python_expr": "min(max_coc, dof_gain * abs(z_layer - z_focus) / max(z_layer, 0.05))",
+        "hard_bounds": {
+          "max_coc_default": 0.25,
+          "min_coc": 0
+        },
+        "cost_tier": "FAST_TICK"
+      }
+    ],
+    "contracts": [
+      {
+        "contract_id": "CONTRACT:EQ:CONTROL:DAMPED_HARMONIC",
+        "equation_id": "EQ:CONTROL:DAMPED_HARMONIC",
+        "precondition_expr": "zeta >= 0.0 and dt > 0.0",
+        "postcondition_expr": "x_next == x_next",
+        "diagnostic_code": "CHECK_HARMONIC_STABILITY",
+        "always_passes": true
+      },
+      {
+        "contract_id": "CONTRACT:EQ:CONTROL:SLEW_RATE_LIMITER",
+        "equation_id": "EQ:CONTROL:SLEW_RATE_LIMITER",
+        "precondition_expr": "max_delta >= 0.0",
+        "postcondition_expr": "abs(y_t - y_prev) <= max_delta + 1e-9",
+        "diagnostic_code": "CLAMP_SLEW_JUMP_EXCEEDED",
+        "always_passes": false
+      },
+      {
+        "contract_id": "CONTRACT:EQ:CONTROL:EMA_LOWPASS",
+        "equation_id": "EQ:CONTROL:EMA_LOWPASS",
+        "precondition_expr": "0.0 <= alpha <= 1.0",
+        "postcondition_expr": "y_t == y_t",
+        "diagnostic_code": "CHECK_EMA_SMOOTHING",
+        "always_passes": true
+      },
+      {
+        "contract_id": "CONTRACT:EQ:CONTROL:ADAPTIVE_DEADBAND",
+        "equation_id": "EQ:CONTROL:ADAPTIVE_DEADBAND",
+        "precondition_expr": "deadband_eps >= 0.0",
+        "postcondition_expr": "filtered_val in (y_prev, target_val)",
+        "diagnostic_code": "SUPPRESSED_MICRO_JITTER_DEADBAND",
+        "always_passes": false
+      },
+      {
+        "contract_id": "CONTRACT:EQ:CONTROL:ACCEL_ENVELOPE",
+        "equation_id": "EQ:CONTROL:ACCEL_ENVELOPE",
+        "precondition_expr": "max_accel > 0 and dt > 0",
+        "postcondition_expr": "abs(v_next - v_curr) <= max_accel * dt + 1e-9",
+        "diagnostic_code": "CLAMP_ACCEL_ENVELOPE_EXCEEDED",
+        "always_passes": false
+      },
+      {
+        "contract_id": "CONTRACT:EQ:CONTROL:ROUTE_ARC_PACING",
+        "equation_id": "EQ:CONTROL:ROUTE_ARC_PACING",
+        "precondition_expr": "arc_dist >= 0.0 and total_length > 0.0",
+        "postcondition_expr": "0.0 <= route_progress <= 1.0",
+        "diagnostic_code": "CLAMP_ROUTE_PROGRESS_BOUNDS",
+        "always_passes": false
+      },
+      {
+        "contract_id": "CONTRACT:EQ:OPTICS:ACES_TONEMAP_ROLLOFF",
+        "equation_id": "EQ:OPTICS:ACES_TONEMAP_ROLLOFF",
+        "precondition_expr": "x >= 0.0",
+        "postcondition_expr": "0.0 <= tonemapped_luma <= 1.0",
+        "diagnostic_code": "CLAMP_TONEMAP_LUMA_BOUNDS",
+        "always_passes": false
+      },
+      {
+        "contract_id": "CONTRACT:EQ:OPTICS:DEPTH_COC_RADIUS",
+        "equation_id": "EQ:OPTICS:DEPTH_COC_RADIUS",
+        "precondition_expr": "z_layer >= 0.0 and z_focus >= 0.0 and dof_gain >= 0.0 and max_coc >= 0.0",
+        "postcondition_expr": "0.0 <= coc_radius <= max_coc + 1e-9",
+        "diagnostic_code": "CLAMP_DOF_COC_EXCEEDED",
+        "always_passes": false
+      },
+      {
+        "contract_id": "CONTRACT:EQ:MOTION:SHUTTER_BLUR_FACTOR",
+        "equation_id": "EQ:MOTION:SHUTTER_BLUR_FACTOR",
+        "precondition_expr": "0.0 <= shutter_deg <= 360.0 and v_ref > 0.0 and max_blur >= 0.0",
+        "postcondition_expr": "0.0 <= blur_factor <= max_blur + 1e-9",
+        "diagnostic_code": "CLAMP_SHUTTER_BLUR_BOUNDS",
+        "always_passes": false
+      }
+    ],
+    "presets": [
+      {
+        "preset_id": "PRESET:TM:ANNEALED_GLASS_STRESS",
+        "preset_name": "Annealed Glass Stress & Boundary Audit",
+        "look_category": "STRUCTURAL_STRESS_HARNESS",
+        "provenance_status": "ASSUMED_BOUNDARY_PROXY",
+        "seed_value": 209459,
+        "fixed_dt_s": 8333e-6,
+        "target_fps": 120,
+        "parameters": {
+          "support_condition": "SIMPLY_SUPPORTED_BASELINE",
+          "contact_footprint_calibrated": false
+        }
+      },
+      {
+        "preset_id": "PRESET:TM:BULLET_TIME_GLASS_RAYS",
+        "preset_name": "Bullet-Time Glass + Rays",
+        "look_category": "COUPLED_MULTIPHYSICS",
+        "provenance_status": "VERIFIED_SPEC",
+        "seed_value": 104729,
+        "fixed_dt_s": 0.016667,
+        "target_fps": 60,
+        "parameters": {
+          "dof_gain": 0.18,
+          "max_coc": 0.2,
+          "shutter_deg": 180
+        }
+      },
+      {
+        "preset_id": "PRESET:TM:LOW_BANDWIDTH_CALM",
+        "preset_name": "Low-Bandwidth Calm & Smooth Pass",
+        "look_category": "ADAPTIVE_PACING",
+        "provenance_status": "VERIFIED_SPEC",
+        "seed_value": 314159,
+        "fixed_dt_s": 0.016667,
+        "target_fps": 60,
+        "parameters": {
+          "disable_heavy_particles": true,
+          "ema_alpha": 0.35
+        }
+      }
+    ],
+    "scenarios": [
+      {
+        "scenario_id": "SCEN:FLICKER:01_NORMAL",
+        "operation_name": "flame_flicker_tick",
+        "priority_order": 1,
+        "profile_name": "NORMAL_PASS",
+        "acceptance_rule": "zeta >= 0.7 and hz <= 11.2"
+      },
+      {
+        "scenario_id": "SCEN:FLICKER:02_DAMPED_SLEW_SAFE",
+        "operation_name": "flame_flicker_tick",
+        "priority_order": 2,
+        "profile_name": "DAMPED_SLEW_SAFE",
+        "acceptance_rule": "hz_adjusted <= 11.2"
+      },
+      {
+        "scenario_id": "SCEN:TM_MOTION:04_LOW_ENERGY_CALM",
+        "operation_name": "motion_frame_tick",
+        "priority_order": 2,
+        "profile_name": "LOW_ENERGY_CALM_PASS",
+        "acceptance_rule": "tick_ms <= 16.0"
+      },
+      {
+        "scenario_id": "SCEN:TM_MOTION:03_PRESET_MORPH_SAFE",
+        "operation_name": "preset_transition",
+        "priority_order": 1,
+        "profile_name": "SMOOTH_PRESET_MORPH",
+        "acceptance_rule": "zeta >= 0.75 and abs(delta_hz) <= 1.5"
+      }
+    ],
+    "validation_rules": [
+      {
+        "val_rule_id": "VAL:TM_MOTION:HZ_CEILING",
+        "operation_name": "flame_flicker_tick",
+        "field_name": "hz",
+        "check_type": "MAX_VALUE",
+        "expected_spec": '{"max": 11.2}',
+        "severity": "CLAMP"
+      },
+      {
+        "val_rule_id": "VAL:TM_MOTION:SLEW_DELTA_MAX",
+        "operation_name": "flame_flicker_tick",
+        "field_name": "delta_hz",
+        "check_type": "MAX_ABS_VALUE",
+        "expected_spec": '{"max_abs": 1.5}',
+        "severity": "CLAMP"
+      },
+      {
+        "val_rule_id": "VAL:TM_MOTION:TICK_BUDGET_MS",
+        "operation_name": "motion_frame_tick",
+        "field_name": "tick_ms",
+        "check_type": "MAX_VALUE",
+        "expected_spec": '{"max": 16.0}',
+        "severity": "REVIEW_REQUIRED"
+      },
+      {
+        "val_rule_id": "VAL:TM_MOTION:STORM_REQUIRES_WEATHER",
+        "operation_name": "scene_coherence_check",
+        "field_name": "storm_active",
+        "check_type": "REQUIRES_CONTEXT",
+        "expected_spec": '{"requires_field": "weather_mode", "allowed_values": ["STORM", "SQUALL", "RAIN"]}',
+        "severity": "REVIEW_REQUIRED"
+      },
+      {
+        "val_rule_id": "VAL:TM_MOTION:VISIBILITY_SUN_SHAFT",
+        "operation_name": "scene_coherence_check",
+        "field_name": "visibility",
+        "check_type": "CONDITIONAL_MAX",
+        "expected_spec": '{"when_less_than": 0.25, "field": "sun_shaft_intensity", "max": 0.25}',
+        "severity": "CLAMP"
+      },
+      {
+        "val_rule_id": "VAL:TM_MOTION:BOUNDARY_PROVENANCE",
+        "operation_name": "stress_boundary_check",
+        "field_name": "boundary_calibrated",
+        "check_type": "REQUIRED_TRUE",
+        "expected_spec": '{"required": true}',
+        "severity": "REVIEW_REQUIRED"
+      },
+      {
+        "val_rule_id": "VAL:TM_MOTION:PRESET_SEED_PRESENT",
+        "operation_name": "deterministic_shot_run",
+        "field_name": "seed_value",
+        "check_type": "REQUIRED_NOT_NULL",
+        "expected_spec": '{"required": true}',
+        "severity": "REVIEW_REQUIRED"
+      }
+    ],
+    "counts": {
+      "hub_nodes": 13,
+      "hub_edges": 5,
+      "hub_equations": 9,
+      "hub_equation_contracts": 9,
+      "hub_app_bindings": 10,
+      "hub_studio_presets": 3,
+      "hub_validation_rules": 7,
+      "hub_scenario_profiles": 4,
+      "hub_pacing_profiles": 3
+    },
+    "fixes": {
+      "bindings_with_python_true": 3,
+      "contracts_always_passing": 2
+    }
+  };
   return __toCommonJS(studio_entry_exports);
 })();</script>
   <script>
@@ -14031,11 +14500,53 @@
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afGusty"> Gusty wind script instead of uniform studio wind</label>' +
         '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="afEnv" checked> Studio environment drives the scene (temperature, humidity, sun)</label>' +
         '<button id="afExport" style="margin-top:8px;width:100%">Export fire log (CSV)</button>' +
-        '<div id="afFireStatus" style="margin-top:6px;color:#91a8b3">off</div><div id="afBrain" style="margin-top:4px;color:#6b8794;font-size:11px">Brain record: checking…</div>';
+        '<div id="afFireStatus" style="margin-top:6px;color:#91a8b3">off</div><div id="afBrain" style="margin-top:4px;color:#6b8794;font-size:11px">Brain record: checking…</div><div id="neuralDb" style="margin-top:10px;border-top:1px solid #2c3238;padding-top:8px;font-size:12px;color:#c4ccd4"></div>';
       var $a = function (id) { return document.getElementById(id); };
+      var NEURAL_SEED = 7, NEURAL_PRESET = null, lastTickMs = 0;
       var world = null, fire = null, tree = null, on = false, acc = 0, lastTs = null, frames = 0, rows = [], recording = false, msgUntil = 0, outSince = 0, cycles = 0;
       function say(t) { $a('afFireStatus').textContent = t; msgUntil = Date.now() + 5000; }   // a message stays 5 s, then the live status returns
 
+      // Neural Database link: the snapshot (AF.NEURAL_DB, from tm_neural_db_v6.db, read-only) drives the scene where a value exists in both.
+      //   Preset -> seed (deterministic run) and the preset's frame rate; validation rules are checked live against the scene.
+      //   Parameters a preset holds that this scene has no control for are listed as 'not used here', not invented.
+      (function () {
+        var box = document.getElementById('neuralDb'), N = AF.NEURAL_DB; if (!box || !N) return;
+        var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+        var opts = '<option value="">None (scene default seed 7)</option>' + N.presets.map(function (p) { return '<option value="' + esc(p.preset_id) + '">' + esc(p.preset_name) + ' (seed ' + p.seed_value + ')</option>'; }).join('');
+        box.innerHTML = '<div style="font-weight:700;color:#38bdf8;margin-bottom:4px">Neural Database <span style="color:#6b8794;font-weight:400">(' + esc(N.source) + ', read-only)</span></div>' +
+          '<label style="display:block;margin-bottom:4px">Preset <select id="ndPreset" style="width:100%;background:#111827;color:#c4ccd4;border:1px solid #2c3238;border-radius:6px;padding:3px">' + opts + '</select></label>' +
+          '<div id="ndPresetInfo" style="color:#91a8b3;margin-bottom:6px"></div>' +
+          '<div id="ndChecks" style="margin-bottom:6px"></div>' +
+          '<details><summary style="cursor:pointer;color:#91a8b3">Bindings, order and equations (' + N.bindings.length + ' bindings, ' + N.equations.length + ' equations)</summary><div id="ndDetail" style="margin-top:4px;font-size:11px;color:#91a8b3"></div></details>';
+        var detail = N.bindings.map(function (b) { return b.execution_order + '. ' + esc(b.target) + ' · ' + esc(b.binding_role) + (b.is_required ? ' · required' : '') + (b.config_fixed ? ' · config read as JSON true (data fixed in snapshot)' : ''); }).join('<br>');
+        detail += '<br><br>' + N.equations.map(function (e) { return esc(e.equation_id) + ' · bounds ' + esc(JSON.stringify(e.hard_bounds)); }).join('<br>');
+        detail += '<br><br>Contracts that always pass (' + N.fixes.contracts_always_passing + ', kept and flagged): ' + N.contracts.filter(function (c) { return c.always_passes; }).map(function (c) { return esc(c.contract_id); }).join(', ');
+        document.getElementById('ndDetail').innerHTML = detail;
+        function checks() {
+          var rows = N.validation_rules.map(function (r) {
+            var status = 'not checked here', colour = '#6b8794';
+            if (r.operation_name === 'flame_flicker_tick' && r.field_name === 'hz' && fire) {
+              var hz = fire.base.flickerHz, ceil = JSON.parse(r.expected_spec).max; status = (hz <= ceil ? 'pass' : 'CLAMP') + ' (' + hz + ' Hz vs ceiling ' + ceil + ')'; colour = hz <= ceil ? '#6fbf73' : '#d9a441';
+            } else if (r.operation_name === 'motion_frame_tick' && r.field_name === 'tick_ms') {
+              var max = JSON.parse(r.expected_spec).max; status = (lastTickMs ? lastTickMs.toFixed(2) + ' ms' : 'no frames yet') + ' vs budget ' + max + ' ms'; colour = !lastTickMs ? '#6b8794' : (lastTickMs <= max ? '#6fbf73' : '#d9a441');
+            }
+            return '<div style="color:' + colour + '">' + esc(r.val_rule_id.replace('VAL:TM_MOTION:', '')) + ': ' + esc(status) + '</div>';
+          });
+          document.getElementById('ndChecks').innerHTML = '<div style="color:#91a8b3;margin-bottom:2px">Validation rules (live)</div>' + rows.join('');
+        }
+        checks(); setInterval(checks, 500);
+        document.getElementById('ndPreset').addEventListener('change', function (e) {
+          var p = N.presets.filter(function (x) { return x.preset_id === e.target.value; })[0];
+          NEURAL_PRESET = p || null; NEURAL_SEED = p ? p.seed_value : 7;
+          var info = document.getElementById('ndPresetInfo');
+          if (!p) { info.textContent = 'Scene default: seed 7.'; } else {
+            var used = [];   // no preset parameter drives the fire scene yet; listed honestly rather than applied silently
+            var notHere = Object.keys(p.parameters).filter(function (k) { return used.indexOf(k) < 0; });
+            info.innerHTML = 'Seed ' + p.seed_value + ' · ' + p.target_fps + ' fps · provenance ' + esc(p.provenance_status) + '<br>' + (notHere.length ? 'Not used by this scene: ' + esc(notHere.join(', ')) : 'All parameters used.');
+          }
+          if (on) { world = null; fire = null; tree = null; build(); cycles = 0; outSince = 0; }
+        });
+      })();
       // Brain record: the Brain (Supabase schema aetherforge) holds each script's versions, evidence labels and test results, recorded from the backend.
       // The page carries the fingerprint of each recorded script (AF.BRAIN_RECORD) and checks it against the scripts it runs. No connection is made.
       (function () {
@@ -14057,7 +14568,7 @@
       function windCapped() { return $a('afWind').checked && typeof ENV !== 'undefined' && ENV.currentWindMs && Math.abs(ENV.currentWindMs()) > WIND_MAX_MS; }
       function windU() { return windMs() * UNITS_PER_M; }   // units/s at 50 units per metre
       function build() {
-        world = new AF.World({ seed: 7 });
+        world = new AF.World({ seed: NEURAL_SEED });
         var fid = $a('afFireType').value;
         world.add(AF.LIBRARY.find(function (x) { return x.id === fid; }));
         var lib = function (id) { return JSON.parse(JSON.stringify(AF.LIBRARY.find(function (x) { return x.id === id; }))); };
@@ -14094,12 +14605,14 @@
       }
       // Advances the fire in fixed 1/60 s steps from the frame clock. Returns steps taken.
       function stepTo(ts) {
+        var t0 = performance.now();
         if (lastTs === null) lastTs = ts;
         acc += Math.max(0, Math.min(250, ts - lastTs)) / 1000; lastTs = ts;
         var n = 0;
         while (acc >= AF.DT - 1e-9 && n < 30) { world.step(); acc -= AF.DT; n++; }   // 1e-9: float rounding must not lose a step
         if (acc >= AF.DT) acc = 0;          // only after a stall longer than 0.5 s
         if (recording) logRow();
+        if (n > 0) lastTickMs = (performance.now() - t0) / n;   // ms per fixed step, measured live
         return n;
       }
       function logRow() {

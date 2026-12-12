@@ -1,0 +1,34 @@
+const { chromium } = require('playwright');
+// Neural Database link on the Behaviour tab. Usage: node tm-motion-studio/tests/browser/neural-link.cjs
+const path = require('path'); const D = 'file://' + path.resolve(__dirname, '../../think_mechanics_motion_visual_fx_studio_v13.html');
+let fails = 0; const ok = (c, m, d = '') => { console.log((c ? 'PASS: ' : 'FAIL: ') + m + (d ? '  ' + d : '')); if (!c) fails++; };
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } }); const errs = [];
+  p.on('pageerror', e => errs.push(e.message));
+  await p.route('**/*', r => r.request().url().startsWith('file:') ? r.continue() : r.abort());
+  await p.addInitScript(() => { let s = 12345; Math.random = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; window.requestAnimationFrame = () => 0; });
+  await p.goto(D, { waitUntil: 'domcontentloaded' }); await p.addStyleTag({ content: '.hidden{display:none!important}' }); await p.waitForTimeout(900);
+  const hash0 = await p.evaluate(() => TM.stateHash());
+  await p.click('button[data-studio-tab="behaviour"]'); await p.waitForTimeout(300);
+  const panel = await p.$eval('#neuralDb', e => e.textContent).catch(() => '');
+  ok(/Neural Database/.test(panel), 'the Neural Database panel is on the Behaviour tab');
+  ok((await p.$$eval('#ndPreset option', o => o.length)) === 4, 'the preset list has the three presets plus the default');
+  await p.evaluate(() => { const $ = id => document.getElementById(id); $('afFireType').value = 'element.campfire'; $('afFireType').dispatchEvent(new Event('change')); $('afFireOn').checked = true; $('afFireOn').dispatchEvent(new Event('change')); });
+  await p.waitForTimeout(700);
+  const r1 = await p.evaluate(() => ({ checks: document.getElementById('ndChecks').textContent, seed: null }));
+  ok(/flicker|pass/.test(r1.checks) || /hz/.test(r1.checks), 'the flicker check runs against the database ceiling', r1.checks.slice(0, 120));
+  ok(/tick|budget/.test(r1.checks), 'the frame-time check runs against the database budget');
+  await p.selectOption('#ndPreset', 'PRESET:TM:BULLET_TIME_GLASS_RAYS'); await p.waitForTimeout(800);
+  const r2 = await p.evaluate(() => ({ info: document.getElementById('ndPresetInfo').textContent, world: __afHost.world() ? __afHost.world().seed : null, status: document.getElementById('afFireStatus').textContent }));
+  ok(/Seed 104729/.test(r2.info), 'choosing the Bullet-Time preset sets its seed (104729)', r2.info.slice(0, 80));
+  ok(r2.world === 104729, 'the running scene uses that seed', String(r2.world));
+  await p.selectOption('#ndPreset', ''); await p.waitForTimeout(400);
+  const seed0 = await p.evaluate(() => __afHost.world() ? __afHost.world().seed : null);
+  ok(seed0 === 7, 'choosing None restores the scene seed (7)', String(seed0));
+  const hash1 = await p.evaluate(() => TM.stateHash());
+  ok(hash1 === hash0, 'the page state hash is unchanged by the panel', hash1);
+  ok(/Not used by this scene: dof_gain, max_coc, shutter_deg/.test(r2.info), 'the Bullet-Time parameters are listed as not used by this scene', r2.info.slice(0,140));
+  const real = errs.filter(e => !/tailwind/i.test(e)); ok(real.length === 0, 'no page errors', real.join(' | '));
+  const el = await p.$('#behaviourFire'); await el.scrollIntoViewIfNeeded(); await p.$('#neuralDb').then(x => x.screenshot({ path: path.join(process.cwd(), 'neural-link-panel.png') }));
+  await b.close(); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error('FAILED', e); process.exit(1); });
