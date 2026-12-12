@@ -14477,12 +14477,6 @@
     //      BIND:AETHER:03_EMA alpha 0.35 (unitless) and BIND:AETHER:04_DEADBAND deadband_eps 0.05 (unitless, on the 0..1 wind control).
     //      Only the wind slider is filtered. The slew limit is in Hz (flicker), so it is not applied to wind speed.
     var NF = { on: false, target: null, y: null, alpha: 0.35, eps: 0.05 };
-    function neuralFilterStep() {
-      if (!NF.on || NF.target === null) { NF.y = null; return; }
-      if (NF.y === null) NF.y = state.cgi.wind;
-      if (Math.abs(NF.target - NF.y) >= NF.eps) NF.y = NF.y + NF.alpha * (NF.target - NF.y);   // deadband holds small moves
-      state.cgi.wind = NF.y;
-    }
     // ---- Behaviour host: the AetherForge fire script runs here (SAMPLE data) ----
     // Units: runtime world is 1000 x 605 with ground at y = 520 (source: ScriptRuntime.js W, H, GROUND).
     // Mapping to the stage is uniform (same scale on x and y), bottom-aligned to the ground, so flames keep their shape.
@@ -14529,6 +14523,7 @@
           '<div id="ndPresetInfo" style="color:#91a8b3;margin-bottom:6px"></div>' +
           '<div id="ndChecks" style="margin-bottom:6px"></div>' +
           '<label style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input type="checkbox" id="ndFilter"> Smooth the wind slider with the database filters (EMA 0.35, deadband 0.05)</label>' +
+          '<div style="margin-bottom:6px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ndFlicker"> Flicker override (database slew limit 1.5 Hz/s, ceiling 11.2 Hz)</label><input id="ndFlickerHz" type="range" min="0" max="11.2" step="0.01" value="2.13" style="width:100%"><div style="color:#91a8b3">Target <span id="ndFlickerO">2.13 Hz</span> · applied <span id="ndFlickerNow">-</span></div></div>' +
           '<details><summary style="cursor:pointer;color:#91a8b3">Bindings, order and equations (' + N.bindings.length + ' bindings, ' + N.equations.length + ' equations)</summary><div id="ndDetail" style="margin-top:4px;font-size:11px;color:#91a8b3"></div></details>';
         var detail = N.bindings.map(function (b) { return b.execution_order + '. ' + esc(b.target) + ' · ' + esc(b.binding_role) + (b.is_required ? ' · required' : '') + (b.config_fixed ? ' · config read as JSON true (data fixed in snapshot)' : ''); }).join('<br>');
         detail += '<br><br>' + N.equations.map(function (e) { return esc(e.equation_id) + ' · bounds ' + esc(JSON.stringify(e.hard_bounds)); }).join('<br>');
@@ -14551,9 +14546,16 @@
         if (fb && fb.config.alpha !== undefined) NF.alpha = fb.config.alpha;
         if (db && db.config.deadband_eps !== undefined) NF.eps = db.config.deadband_eps;
         document.getElementById('ndFilter').addEventListener('change', function (e) { NF.on = e.target.checked; NF.y = null; NF.target = state.cgi.wind; });
+        var sl = document.getElementById('ndFlickerHz');
+        sl.addEventListener('input', function (e) { NFL.target = Math.min(11.2, Number(e.target.value)); document.getElementById('ndFlickerO').textContent = NFL.target.toFixed(2) + ' Hz'; });
+        document.getElementById('ndFlicker').addEventListener('change', function (e) { NFL.on = e.target.checked; NFL.last = null; });
         document.getElementById('ndPreset').addEventListener('change', function (e) {
           var p = N.presets.filter(function (x) { return x.preset_id === e.target.value; })[0];
           NEURAL_PRESET = p || null; NEURAL_SEED = p ? p.seed_value : 7;
+          if (p && p.parameters.max_coc !== undefined) {
+            var bk = document.getElementById('sliderBokehBlur'), px = Math.min(24, Math.round(p.parameters.max_coc * 120));   // calculated: 0.20 -> 24 px
+            if (bk) { bk.value = String(px); bk.dispatchEvent(new Event('input', { bubbles: true })); }
+          }
           if (p && p.parameters.shutter_deg !== undefined) {
             var trail = Math.round(p.parameters.shutter_deg / 360 * 100), sl = document.getElementById('sliderShutterTrail');
             if (sl) { sl.value = String(Math.min(65, trail)); sl.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -14580,6 +14582,21 @@
           el.style.color = bad.length ? '#d9a441' : '#6b8794'; el.title = rows.map(function (r) { return r.id + ' revision ' + r.rev + (r.ok ? '' : ' (changed)'); }).join('\n');
         }).catch(function () { el.textContent = 'Brain record: not checked in this browser'; });
       })();
+      var NFL = { on: false, target: 2.13, last: null, slew: 1.5 };   // slew: database binding 02 max_delta_hz 1.5, read here as Hz per second
+      function flickerStep(ts) {
+        if (!NFL.on || !fire || !fire.base) { NFL.last = null; return; }
+        var dt = NFL.last === null ? 0 : Math.min(0.25, (ts - NFL.last) / 1000); NFL.last = ts;
+        var cur = fire.base.flickerHz, want = Math.min(11.2, NFL.target), step = NFL.slew * dt, d = Math.max(-step, Math.min(step, want - cur));
+        fire.base.flickerHz = Math.round((cur + d) * 1000) / 1000;
+        var out = document.getElementById('ndFlickerNow'); if (out) out.textContent = fire.base.flickerHz.toFixed(2) + ' Hz';
+      }
+      function neuralFilterStep() {
+        if (!NF.on || NF.target === null) { NF.y = null; return; }
+        if (NF.y === null) NF.y = state.cgi.wind;
+        if (Math.abs(NF.target - NF.y) >= NF.eps) NF.y = NF.y + NF.alpha * (NF.target - NF.y);   // deadband holds small moves
+        state.cgi.wind = NF.y;
+      }
+
       function windMs() {   // the Studio's one wind reading (ENV.currentWindMs), capped at the behaviour scene's 10 m/s
         if (!$a('afWind').checked) return 0;
         var u = (typeof ENV !== 'undefined' && ENV.currentWindMs) ? ENV.currentWindMs() : Math.max(-1, Math.min(1, state.cgi.wind)) * WIND_MAX_MS;
@@ -14771,6 +14788,7 @@
       mainLoop = function (ts) {
         _mainAF(ts);
         neuralFilterStep();
+        flickerStep(ts);
         if (!on || !world) return;
         try {
           sync();

@@ -37,6 +37,19 @@ let fails = 0; const ok = (c, m, d = '') => { console.log((c ? 'PASS: ' : 'FAIL:
   const w1 = await p.evaluate(() => { mainLoop(performance.now()); return state.cgi.wind; }); await p.evaluate(() => { for (let i = 1; i < 30; i++) mainLoop(performance.now() + i * 16); }); const w2 = await p.evaluate(() => state.cgi.wind);
   ok(w1 < 0.8 && w2 > w1, 'with the filter on, a wind jump is smoothed over frames', 'after first frame ' + w1.toFixed(3) + ', later ' + w2.toFixed(3));
   await p.uncheck('#ndFilter'); await p.evaluate(() => { const sl = document.getElementById('sliderCgiWind'); sl.value = '0'; sl.dispatchEvent(new Event('input', { bubbles: true })); });
+  // database-driven: bokeh blur from the Bullet-Time circle-of-confusion (0.20 x 120 = 24 px)
+  await p.selectOption('#ndPreset', 'PRESET:TM:BULLET_TIME_GLASS_RAYS'); await p.waitForTimeout(200);
+  const bk = await p.$eval('#sliderBokehBlur', e => e.value); ok(bk === '24', 'the Bullet-Time circle-of-confusion sets the aperture bokeh to 24 px', bk);
+  await p.selectOption('#ndPreset', ''); await p.waitForTimeout(150);
+  // database-driven: flicker override moves toward its target at no more than 1.5 Hz per second, and stays under the 11.2 Hz ceiling
+  await p.evaluate(() => { document.getElementById('sliderCgiWind').value = '0'; });
+  await p.check('#ndFlicker'); await p.evaluate(() => { const sl = document.getElementById('ndFlickerHz'); sl.value = '8'; sl.dispatchEvent(new Event('input', { bubbles: true })); });
+  const f0 = await p.evaluate(() => { mainLoop(1000); return __afHost.world().get('element.campfire').base.flickerHz; });
+  const f1 = await p.evaluate(() => { for (let i = 1; i <= 30; i++) mainLoop(1000 + i * 1000 / 60); return __afHost.world().get('element.campfire').base.flickerHz; });   // 0.5 s
+  ok(f1 > f0 && f1 - f0 <= 0.76, 'flicker moves toward 8 Hz at no more than 1.5 Hz/s (0.5 s step)', f0.toFixed(3) + ' -> ' + f1.toFixed(3));
+  const f2 = await p.evaluate(() => { for (let i = 31; i <= 900; i++) mainLoop(1000 + i * 1000 / 60); return __afHost.world().get('element.campfire').base.flickerHz; });   // to 15 s
+  ok(Math.abs(f2 - 8) < 0.02, 'flicker reaches its 8 Hz target', f2.toFixed(3));
+  await p.uncheck('#ndFlicker');
   const real = errs.filter(e => !/tailwind/i.test(e)); ok(real.length === 0, 'no page errors', real.join(' | '));
   const el = await p.$('#behaviourFire'); await el.scrollIntoViewIfNeeded(); await p.$('#neuralDb').then(x => x.screenshot({ path: path.join(process.cwd(), 'neural-link-panel.png') }));
   await b.close(); process.exit(fails ? 1 : 0);
