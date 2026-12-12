@@ -12604,7 +12604,8 @@
       document.getElementById('valWeatherDensity').textContent = `${e.target.value}%`;
     });
     document.getElementById('sliderCgiWind').addEventListener('input', e => {
-      state.cgi.wind = Number(e.target.value) / 100;
+      NF.target = Number(e.target.value) / 100;
+      if (!NF.on) state.cgi.wind = NF.target;   // with the database filter on, the filter moves the wind toward the target over frames
       document.getElementById('valCgiWind').textContent = cgiWindText();
     });
     document.getElementById('sliderWindTurb').addEventListener('input', e => {
@@ -14472,6 +14473,16 @@
     })();
 
 
+    // ---- Neural Database control filters (optional, off by default). The database's binding values are used as they are stored:
+    //      BIND:AETHER:03_EMA alpha 0.35 (unitless) and BIND:AETHER:04_DEADBAND deadband_eps 0.05 (unitless, on the 0..1 wind control).
+    //      Only the wind slider is filtered. The slew limit is in Hz (flicker), so it is not applied to wind speed.
+    var NF = { on: false, target: null, y: null, alpha: 0.35, eps: 0.05 };
+    function neuralFilterStep() {
+      if (!NF.on || NF.target === null) { NF.y = null; return; }
+      if (NF.y === null) NF.y = state.cgi.wind;
+      if (Math.abs(NF.target - NF.y) >= NF.eps) NF.y = NF.y + NF.alpha * (NF.target - NF.y);   // deadband holds small moves
+      state.cgi.wind = NF.y;
+    }
     // ---- Behaviour host: the AetherForge fire script runs here (SAMPLE data) ----
     // Units: runtime world is 1000 x 605 with ground at y = 520 (source: ScriptRuntime.js W, H, GROUND).
     // Mapping to the stage is uniform (same scale on x and y), bottom-aligned to the ground, so flames keep their shape.
@@ -14517,6 +14528,7 @@
           '<label style="display:block;margin-bottom:4px">Preset <select id="ndPreset" style="width:100%;background:#111827;color:#c4ccd4;border:1px solid #2c3238;border-radius:6px;padding:3px">' + opts + '</select></label>' +
           '<div id="ndPresetInfo" style="color:#91a8b3;margin-bottom:6px"></div>' +
           '<div id="ndChecks" style="margin-bottom:6px"></div>' +
+          '<label style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input type="checkbox" id="ndFilter"> Smooth the wind slider with the database filters (EMA 0.35, deadband 0.05)</label>' +
           '<details><summary style="cursor:pointer;color:#91a8b3">Bindings, order and equations (' + N.bindings.length + ' bindings, ' + N.equations.length + ' equations)</summary><div id="ndDetail" style="margin-top:4px;font-size:11px;color:#91a8b3"></div></details>';
         var detail = N.bindings.map(function (b) { return b.execution_order + '. ' + esc(b.target) + ' · ' + esc(b.binding_role) + (b.is_required ? ' · required' : '') + (b.config_fixed ? ' · config read as JSON true (data fixed in snapshot)' : ''); }).join('<br>');
         detail += '<br><br>' + N.equations.map(function (e) { return esc(e.equation_id) + ' · bounds ' + esc(JSON.stringify(e.hard_bounds)); }).join('<br>');
@@ -14535,12 +14547,20 @@
           document.getElementById('ndChecks').innerHTML = '<div style="color:#91a8b3;margin-bottom:2px">Validation rules (live)</div>' + rows.join('');
         }
         checks(); setInterval(checks, 500);
+        var fb = N.bindings.filter(function (b) { return b.binding_id === 'BIND:AETHER:03_EMA'; })[0], db = N.bindings.filter(function (b) { return b.binding_id === 'BIND:AETHER:04_DEADBAND'; })[0];
+        if (fb && fb.config.alpha !== undefined) NF.alpha = fb.config.alpha;
+        if (db && db.config.deadband_eps !== undefined) NF.eps = db.config.deadband_eps;
+        document.getElementById('ndFilter').addEventListener('change', function (e) { NF.on = e.target.checked; NF.y = null; NF.target = state.cgi.wind; });
         document.getElementById('ndPreset').addEventListener('change', function (e) {
           var p = N.presets.filter(function (x) { return x.preset_id === e.target.value; })[0];
           NEURAL_PRESET = p || null; NEURAL_SEED = p ? p.seed_value : 7;
+          if (p && p.parameters.shutter_deg !== undefined) {
+            var trail = Math.round(p.parameters.shutter_deg / 360 * 100), sl = document.getElementById('sliderShutterTrail');
+            if (sl) { sl.value = String(Math.min(65, trail)); sl.dispatchEvent(new Event('input', { bubbles: true })); }
+          }
           var info = document.getElementById('ndPresetInfo');
           if (!p) { info.textContent = 'Scene default: seed 7.'; } else {
-            var used = [];   // no preset parameter drives the fire scene yet; listed honestly rather than applied silently
+            var used = p.parameters.shutter_deg !== undefined ? ['shutter_deg'] : [];   // shutter_deg drives the shutter trail; the others have no control in this scene yet
             var notHere = Object.keys(p.parameters).filter(function (k) { return used.indexOf(k) < 0; });
             info.innerHTML = 'Seed ' + p.seed_value + ' · ' + p.target_fps + ' fps · provenance ' + esc(p.provenance_status) + '<br>' + (notHere.length ? 'Not used by this scene: ' + esc(notHere.join(', ')) : 'All parameters used.');
           }
@@ -14750,6 +14770,7 @@
       var _mainAF = mainLoop;
       mainLoop = function (ts) {
         _mainAF(ts);
+        neuralFilterStep();
         if (!on || !world) return;
         try {
           sync();

@@ -27,7 +27,16 @@ let fails = 0; const ok = (c, m, d = '') => { console.log((c ? 'PASS: ' : 'FAIL:
   ok(seed0 === 7, 'choosing None restores the scene seed (7)', String(seed0));
   const hash1 = await p.evaluate(() => TM.stateHash());
   ok(hash1 === hash0, 'the page state hash is unchanged by the panel', hash1);
-  ok(/Not used by this scene: dof_gain, max_coc, shutter_deg/.test(r2.info), 'the Bullet-Time parameters are listed as not used by this scene', r2.info.slice(0,140));
+  ok(/Not used by this scene: dof_gain, max_coc/.test(r2.info) && !/Not used by this scene: [^<]*shutter_deg/.test(r2.info), 'the Bullet-Time parameters: shutter is used, dof and coc are listed as not used', r2.info.slice(0,160));
+  // database-driven: shutter from the Bullet-Time preset (180 deg = 50%)
+  await p.selectOption('#ndPreset', 'PRESET:TM:BULLET_TIME_GLASS_RAYS'); await p.waitForTimeout(300);
+  const shut = await p.$eval('#sliderShutterTrail', e => e.value); ok(shut === '50', 'the Bullet-Time preset sets the shutter trail to 50% (180 deg)', shut);
+  await p.selectOption('#ndPreset', ''); await p.waitForTimeout(200);
+  // database-driven: wind smoothing (EMA 0.35, deadband 0.05) follows a slider jump over frames
+  await p.check('#ndFilter'); await p.evaluate(() => { const sl = document.getElementById('sliderCgiWind'); sl.value = '80'; sl.dispatchEvent(new Event('input', { bubbles: true })); });
+  const w1 = await p.evaluate(() => { mainLoop(performance.now()); return state.cgi.wind; }); await p.evaluate(() => { for (let i = 1; i < 30; i++) mainLoop(performance.now() + i * 16); }); const w2 = await p.evaluate(() => state.cgi.wind);
+  ok(w1 < 0.8 && w2 > w1, 'with the filter on, a wind jump is smoothed over frames', 'after first frame ' + w1.toFixed(3) + ', later ' + w2.toFixed(3));
+  await p.uncheck('#ndFilter'); await p.evaluate(() => { const sl = document.getElementById('sliderCgiWind'); sl.value = '0'; sl.dispatchEvent(new Event('input', { bubbles: true })); });
   const real = errs.filter(e => !/tailwind/i.test(e)); ok(real.length === 0, 'no page errors', real.join(' | '));
   const el = await p.$('#behaviourFire'); await el.scrollIntoViewIfNeeded(); await p.$('#neuralDb').then(x => x.screenshot({ path: path.join(process.cwd(), 'neural-link-panel.png') }));
   await b.close(); process.exit(fails ? 1 : 0);
