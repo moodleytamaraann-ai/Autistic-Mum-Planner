@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Think Mechanics · Motion &amp; Visual FX Studio v12</title>
+  <title>Think Mechanics · Motion &amp; Visual FX Studio v13</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -184,6 +184,7 @@
                 Studio
               </button>
             </div>
+            <button type="button" id="btnOpenAppSettings" class="ml-1 px-3 py-1.5 rounded-lg text-[11px] font-semibold text-cyan-200 bg-studio-panel border border-cyan-500/40 hover:bg-zinc-800 transition" aria-haspopup="dialog" aria-controls="tmAppSettings">⚙ Settings</button>
           </div>
         </div>
       </div>
@@ -14862,5 +14863,63 @@
       bootStudio();
     }
   </script>
+
+
+  <!-- GLOBAL APPLICATION SETTINGS: shared across every Motion Studio workspace -->
+  <div id="tmAppSettings" class="hidden fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="tmSettingsTitle">
+    <div class="max-w-4xl max-h-[92vh] overflow-y-auto mx-auto mt-2 sm:mt-6 rounded-2xl border border-studio-border bg-studio-panel shadow-2xl">
+      <div class="sticky top-0 z-10 flex items-center justify-between gap-3 px-5 py-4 border-b border-studio-border bg-studio-panel/95 backdrop-blur">
+        <div><div class="text-[10px] tracking-[.18em] font-bold text-cyan-300">THINK MECHANICS / APPLICATION SETTINGS</div><h2 id="tmSettingsTitle" class="text-lg font-semibold text-white">Settings</h2></div>
+        <button type="button" id="tmSettingsClose" class="px-3 py-2 rounded-lg bg-zinc-800 border border-studio-border text-sm">Close ✕</button>
+      </div>
+      <div class="p-5 space-y-5">
+        <section class="rounded-xl border border-studio-border bg-zinc-950/40 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-3"><div><h3 class="font-semibold text-cyan-200">Connections · Neural Database</h3><p class="text-xs text-zinc-400 mt-1">Shared knowledge connection for all Motion Studio workspaces.</p></div><span id="tmNdbBadge" class="text-[10px] font-mono text-zinc-400">DISCONNECTED</span></div>
+          <input id="tmNdbToken" type="password" autocomplete="off" placeholder="Existing Neural Database bearer token" class="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-sm text-zinc-200 font-mono" />
+          <div class="flex flex-wrap gap-2"><button type="button" id="tmNdbConnect" class="px-4 py-2 rounded-lg text-sm font-semibold bg-cyan-400 text-zinc-950">Connect</button><button type="button" id="tmNdbDisconnect" class="px-4 py-2 rounded-lg text-sm bg-zinc-800 border border-zinc-700">Disconnect</button><span id="tmNdbStatus" class="self-center text-xs text-zinc-400">Connect to the existing local Neural Database API.</span></div>
+          <div class="text-[11px] text-zinc-500">Token remains in this page's memory only. It is not written to local or session storage.</div>
+        </section>
+        <section class="rounded-xl border border-studio-border bg-zinc-950/40 p-4 space-y-3">
+          <div><h3 class="font-semibold text-sky-200">Ask Neural Database · Shared knowledge search</h3><p class="text-xs text-zinc-400 mt-1">Search indexed knowledge and inspect the source record returned by the database.</p></div>
+          <div class="flex flex-col sm:flex-row gap-2"><input id="tmNdbQuery" type="text" value="depth estimation" placeholder="Search concepts, algorithms, equations..." class="min-w-0 flex-1 px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-sm"/><button type="button" id="tmNdbSearch" class="px-4 py-2 rounded-lg text-sm font-semibold bg-sky-500 text-slate-950">Search</button></div>
+          <div id="tmNdbResults" class="max-h-72 overflow-y-auto space-y-2 text-xs text-zinc-300">No shared search performed.</div>
+          <div id="tmNdbUseStatus" class="text-xs text-zinc-400">Choose “Use in Studio” on a result to add it to the current session's knowledge context. It will not change simulation settings automatically.</div>
+        </section>
+        <section class="rounded-xl border border-studio-border bg-zinc-950/40 p-4 space-y-3">
+          <div><h3 class="font-semibold text-emerald-200">Contribute knowledge · Provisional submission</h3><p class="text-xs text-zinc-400 mt-1">Submit a Motion Studio finding, algorithm, formula or observation to the shared database for review.</p></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><input id="tmNdbContributionTitle" class="px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-sm" placeholder="Knowledge title"/><select id="tmNdbContributionType" class="px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-sm"><option value="observation">Observation</option><option value="algorithm">Algorithm</option><option value="equation">Equation</option><option value="concept">Concept</option><option value="procedure">Procedure</option><option value="hypothesis">Hypothesis</option><option value="constraint">Constraint</option></select></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><select id="tmNdbEvidence" class="px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-sm"><option value="OBSERVED">Evidence: Observed</option><option value="MEASURED">Evidence: Measured</option><option value="DERIVED">Evidence: Derived</option><option value="SPECIFICATION">Evidence: Specification</option><option value="INFERRED">Evidence: Inferred</option><option value="HYPOTHESIS">Evidence: Hypothesis</option></select><input id="tmNdbSourceLocator" class="px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-sm" placeholder="Source locator / module / workflow (optional)"/></div>
+          <textarea id="tmNdbContributionContent" rows="5" class="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-sm" placeholder="Describe the finding, method, formula, parameters, units, conditions and limitations. Include evidence where available."></textarea>
+          <div class="flex flex-wrap items-center gap-3"><button type="button" id="tmNdbContribute" class="px-4 py-2 rounded-lg text-sm font-semibold bg-emerald-400 text-zinc-950">Submit provisional contribution</button><span id="tmNdbContributionStatus" class="text-xs text-zinc-400">Nothing has been submitted.</span></div>
+          <p class="text-[11px] text-zinc-500">Submissions are stored as PROVISIONAL / EXPLORATION_ONLY. No automatic validation, promotion, equation execution or canonical graph changes occur.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+<script id="tm-neural-db-connector-v2">
+(function initTMNeuralDatabaseConnector(){
+  const BASE='http://127.0.0.1:8766', APP_ID='APP:AETHERFORGE_STUDIO';
+  const $=id=>document.getElementById(id);
+  const modal=$('tmAppSettings'), tokenEl=$('tmNdbToken'), badge=$('tmNdbBadge'), status=$('tmNdbStatus');
+  const connectBtn=$('tmNdbConnect'), disconnectBtn=$('tmNdbDisconnect'), searchBtn=$('tmNdbSearch'), queryEl=$('tmNdbQuery'), resultsEl=$('tmNdbResults');
+  const contributeBtn=$('tmNdbContribute'); let token='',connected=false,lastResults=[];
+  $('btnOpenAppSettings').addEventListener('click',()=>modal.classList.remove('hidden'));
+  $('tmSettingsClose').addEventListener('click',()=>modal.classList.add('hidden'));
+  modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.add('hidden')});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.classList.contains('hidden'))modal.classList.add('hidden')});
+  function setState(ok,msg){connected=!!ok;badge.textContent=ok?'CONNECTED':'DISCONNECTED';badge.className='text-[10px] font-mono '+(ok?'text-emerald-300':'text-zinc-400');status.textContent=msg;searchBtn.disabled=!ok;contributeBtn.disabled=!ok;}
+  async function request(path,opts={}){const headers=Object.assign({'Accept':'application/json','Authorization':'Bearer '+token},opts.headers||{});const res=await fetch(BASE+path,Object.assign({cache:'no-store',headers},opts));const raw=await res.text();let data;try{data=JSON.parse(raw)}catch{data={raw}}if(!res.ok)throw new Error((data&&data.detail)||(data&&data.error)||('HTTP '+res.status));return data;}
+  connectBtn.addEventListener('click',async()=>{token=(tokenEl.value||'').trim();if(!token){setState(false,'Enter the existing API bearer token.');return;}connectBtn.disabled=true;status.textContent='Checking existing Neural Database API...';try{const health=await request('/health');const st=await request('/v1/status');setState(true,'Connected · '+(health.database||'database')+' · API v'+(health.version||'unknown')+' · '+((st.core&&st.core.status)||'status received'));}catch(e){token='';setState(false,'Connection failed: '+e.message);}finally{connectBtn.disabled=false;}});
+  disconnectBtn.addEventListener('click',()=>{token='';tokenEl.value='';lastResults=[];resultsEl.textContent='Disconnected.';$('tmNdbUseStatus').textContent='Choose a result to add it to the current session knowledge context.';setState(false,'Token cleared from this page session.');});
+  function renderResults(rows){resultsEl.replaceChildren();if(!rows.length){resultsEl.textContent='No matching knowledge records were returned by the current index.';return;}rows.forEach((row,index)=>{const card=document.createElement('article');card.className='p-3 rounded-lg bg-zinc-900 border border-zinc-700 space-y-2';const title=document.createElement('div');title.className='font-semibold text-cyan-200';title.textContent=row.title||row.canonical_name||row.item_id||('Record '+(index+1));const meta=document.createElement('div');meta.className='text-[10px] text-zinc-500';meta.textContent=(row.domain||'GENERAL')+' · '+(row.item_id||'No item ID')+' · score '+(row.score??'—');const body=document.createElement('pre');body.className='whitespace-pre-wrap break-words text-[11px] text-zinc-300 font-sans max-h-28 overflow-auto';body.textContent=row.snippet||row.content||'';const use=document.createElement('button');use.type='button';use.className='px-3 py-1.5 rounded-md bg-cyan-400/15 border border-cyan-400/30 text-cyan-200 text-[11px] font-semibold';use.textContent='Use in Studio';use.addEventListener('click',()=>{const context={item_id:row.item_id||null,title:row.title||row.canonical_name||'Untitled',domain:row.domain||'GENERAL',score:row.score??null,snippet:row.snippet||row.content||'',source:'Neural Database v6.3',selected_at:new Date().toISOString()};window.TM_NEURAL_KNOWLEDGE_CONTEXT=window.TM_NEURAL_KNOWLEDGE_CONTEXT||[];window.TM_NEURAL_KNOWLEDGE_CONTEXT.push(context);window.dispatchEvent(new CustomEvent('tm-neural-knowledge-selected',{detail:context}));$('tmNdbUseStatus').textContent='Added to this session knowledge context: '+context.title+'. No Studio controls were changed.';});card.append(title,meta,body,use);resultsEl.append(card);});}
+  async function doSearch(){if(!connected)return;const q=(queryEl.value||'').trim();if(!q){resultsEl.textContent='Enter a search term.';return;}resultsEl.textContent='Searching shared knowledge index...';try{const data=await request('/v1/search?q='+encodeURIComponent(q)+'&limit=20');lastResults=data.results||[];renderResults(lastResults);}catch(e){resultsEl.textContent='Search failed: '+e.message;}}
+  searchBtn.addEventListener('click',doSearch);queryEl.addEventListener('keydown',e=>{if(e.key==='Enter')doSearch()});
+  async function sha256(text){const bytes=new TextEncoder().encode(text);const digest=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');}
+  contributeBtn.addEventListener('click',async()=>{if(!connected)return;const title=$('tmNdbContributionTitle').value.trim(),content=$('tmNdbContributionContent').value.trim();if(!title||!content){$('tmNdbContributionStatus').textContent='A title and substantive content are required.';return;}contributeBtn.disabled=true;$('tmNdbContributionStatus').textContent='Preparing provenance and submitting provisional contribution...';try{const contributionId='TMMS:'+Date.now()+':'+crypto.randomUUID();const contentObj={text:content,application:'TM Motion Studio',application_version:'v13',capture_mode:'user_submitted',evidence_class:$('tmNdbEvidence').value};const contentHash=await sha256(JSON.stringify(contentObj));const payload={contribution_id:contributionId,project_id:'THINK_MECHANICS_MOTION_STUDIO',submitted_by:'TM_MOTION_STUDIO_USER',source:{source_type:'application',source_name:'TM Motion Studio v13',source_version:'v13',content_hash:contentHash,metadata:{app_id:APP_ID,connector_protocol:'tm-neural-connector-v2',submitted_at:new Date().toISOString()}},items:[{item_id:contributionId+':ITEM:001',item_type:$('tmNdbContributionType').value,domain:'AETHERFORGE',canonical_name:title,content:contentObj,evidence_class:$('tmNdbEvidence').value,derivation_method:'USER_SUBMITTED_FROM_TM_MOTION_STUDIO',source_locator:$('tmNdbSourceLocator').value.trim()||'TM Motion Studio / Settings / Neural Database',evidence_notes:'Submitted by a user through the Motion Studio connector; requires review.'}]};const result=await request('/v1/contributions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const first=(result.items||[])[0]||{};$('tmNdbContributionStatus').textContent=(result.status||'ACCEPTED')+' · '+(first.lifecycle_state||'PROVISIONAL')+' · '+(first.item_id||contributionId);$('tmNdbContributionTitle').value='';$('tmNdbContributionContent').value='';}catch(e){$('tmNdbContributionStatus').textContent='Contribution not accepted: '+e.message;}finally{contributeBtn.disabled=!connected;}});
+  setState(false,'Enter the existing API bearer token, then connect. Token is held in memory only.');
+})();
+</script>
+
 </body>
 </html>
