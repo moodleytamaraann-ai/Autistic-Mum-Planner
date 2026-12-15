@@ -15052,22 +15052,22 @@
    const r0=median(br), g0=median(bg), b0=median(bb);
    const raw=new Uint8Array(w*h);
    for(let i=0;i<w*h;i++){ const dr=d[i*4]-r0, dg=d[i*4+1]-g0, db=d[i*4+2]-b0; raw[i]=Math.sqrt(dr*dr+dg*dg+db*db)/441>thr?1:0; }
-   return {w,h,mask:fillHoles(closeMask(largest(raw,w,h),w,h,4),w,h)};
+   return {w,h,mask:fillHoles(closeMask(largest(raw,w,h),w,h,4),w,h),rgb:new Uint8Array(w*h*3).map((_,k)=>d[(Math.floor(k/3))*4+(k%3)])};
  }
  function bbox(m,w,h){ let t=h,b=-1,l=w,r=-1; for(let y=0;y<h;y++)for(let x=0;x<w;x++) if(m[y*w+x]){ if(y<t)t=y; if(y>b)b=y; if(x<l)l=x; if(x>r)r=x; } return {t,b,l,r}; }
  function carve(views){
    const step=2*HALF/(N-1);
    const V=views.map(v=>{ const bb=bbox(v.mask,v.w,v.h); const a=v.phi*Math.PI/180;
      return {...v, sc:Math.max(1,bb.b-bb.t), cx:(bb.l+bb.r)/2, cy:(bb.t+bb.b)/2, c:Math.cos(a), s:Math.sin(a)}; });
-   const xs=[];
+   const xs=[], cs=[];
    for(let i=0;i<N;i++){ const x=-HALF+i*step;
      for(let j=0;j<N;j++){ const y=-HALF+j*step;
-       for(let k=0;k<N;k++){ const z=-HALF+k*step; let ok=true, seen=0;
+       for(let k=0;k<N;k++){ const z=-HALF+k*step; let ok=true, seen=0, sr=0, sg=0, sb=0;
          for(const v of V){ const u=x*v.c - z*v.s; const px=Math.floor(v.cx+u*v.sc), py=Math.floor(v.cy-y*v.sc);
            if(px<0||py<0||px>=v.w||py>=v.h||!v.mask[py*v.w+px]){ ok=false; break; }
-           seen++; }
-         if(ok&&seen>=2) xs.push(x,y,z); } } }
-   return {xyz:new Float32Array(xs), count:xs.length/3, views:V.length};
+           const q=(py*v.w+px)*3; sr+=v.rgb[q]; sg+=v.rgb[q+1]; sb+=v.rgb[q+2]; seen++; }
+         if(ok&&seen>=2){ xs.push(x,y,z); cs.push(Math.round(sr/seen),Math.round(sg/seen),Math.round(sb/seen)); } } } }
+   return {xyz:new Float32Array(xs), rgb:new Uint8Array(cs), count:xs.length/3, views:V.length};
  }
  function drawModel(az){
    const c=$('captureModelCanvas'), g=c.getContext('2d'); g.clearRect(0,0,c.width,c.height);
@@ -15083,13 +15083,13 @@
  window.__tmBuildApprox=async(items,thr=Number($('captureThr')?.value||0.05))=>{
    const views=[];
    for(const it of items){ if(!it.angle||!(it.angle in AZ)) continue;
-     const s=silhouette(await loadImg(it.url),thr); views.push({w:s.w,h:s.h,mask:s.mask,phi:AZ[it.angle]}); }
+     const s=silhouette(await loadImg(it.url),thr); views.push({w:s.w,h:s.h,mask:s.mask,rgb:s.rgb,phi:AZ[it.angle]}); }
    if(views.length<2) return {status:'Assign at least two photos to angle groups before generating.'};
    const r=carve(views); window.__tmApproxResult=r;
    $('captureModelBox').classList.remove('hidden'); drawModel(Number($('captureModelAz').value));
    if(r.count>0&&typeof state!=='undefined'&&state.splat){
-     const cloud=[]; for(let i=0;i<r.count;i++){ cloud.push({x:r.xyz[3*i]*640,y:r.xyz[3*i+1]*640,z:r.xyz[3*i+2]*640,r:120,g:200,b:215,a:0.88}); }
-     Object.assign(state.splat,{cloud,isNativePly:false,keepCloud:true,kernel:'bokeh',scale:0.6,bokeh:0,extrude:1,transition:'none',cameraRig:'orbit',targetYaw:0,yaw:0,targetPitch:0,pitch:0,dollyZ:0,focusZ:0});
+     const cloud=[]; for(let i=0;i<r.count;i++){ cloud.push({x:r.xyz[3*i]*640,y:r.xyz[3*i+1]*640,z:r.xyz[3*i+2]*640,r:r.rgb[3*i],g:r.rgb[3*i+1],b:r.rgb[3*i+2],a:0.95}); }
+     Object.assign(state.splat,{cloud,isNativePly:false,keepCloud:true,kernel:'gaussian',scale:1.0,bokeh:0,extrude:1,transition:'none',cameraRig:'orbit',targetYaw:0,yaw:0,targetPitch:0,pitch:0,dollyZ:0,focusZ:0});
      if(typeof switchStudioTab==='function') switchStudioTab('splat');
    }
    return {status: r.count>0
