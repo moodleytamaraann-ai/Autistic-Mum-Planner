@@ -11454,7 +11454,7 @@
       if (tab === 'liquid') liquidSourcePixels = null;
       if (tab === 'particles') rebuildParticleTargets();
       if (tab === 'godrays') syncGodRayOcclusionBuffer();
-      if (tab === 'splat') rebuildGaussianSplatCloud();
+      if (tab === 'splat' && !state.splat.keepCloud) rebuildGaussianSplatCloud();
       if (tab === 'fracture') buildCgiFractureShards();
       if (tab === 'softbody' && !state.cgi.softNodes.length) buildSoftBodyGrid();
       if (tab === 'timeline') drawAudioWaveformTrack();
@@ -12293,7 +12293,7 @@
     document.getElementById('selectSplatDepthMode').addEventListener('change', e => {
       state.splat.depthMode = e.target.value;
       state.splat.isNativePly = (e.target.value === 'ply-native');
-      if (!state.splat.isNativePly) rebuildGaussianSplatCloud();
+      if (!state.splat.isNativePly && !state.splat.keepCloud) rebuildGaussianSplatCloud();
     });
     document.getElementById('selectSplatTransition').addEventListener('change', e => { state.splat.transition = e.target.value; });
     document.getElementById('selectSplatShader').addEventListener('change', e => { state.splat.kernel = e.target.value; });
@@ -15087,7 +15087,7 @@
    $('captureModelBox').classList.remove('hidden'); drawModel(Number($('captureModelAz').value));
    if(r.count>0&&typeof state!=='undefined'&&state.splat){
      const cloud=[]; for(let i=0;i<r.count;i++){ cloud.push({x:r.xyz[3*i]*640,y:r.xyz[3*i+1]*640,z:r.xyz[3*i+2]*640,r:120,g:200,b:215,a:0.88}); }
-     state.splat.cloud=cloud; state.splat.isNativePly=false;
+     Object.assign(state.splat,{cloud,isNativePly:false,keepCloud:true,kernel:'bokeh',scale:0.6,bokeh:0,extrude:1,transition:'none',cameraRig:'orbit',targetYaw:0,yaw:0,targetPitch:0,pitch:0,dollyZ:0,focusZ:0});
      if(typeof switchStudioTab==='function') switchStudioTab('splat');
    }
    return {status: r.count>0
