@@ -15085,6 +15085,11 @@
    if(views.length<2) return {status:'Assign at least two photos to angle groups before generating.'};
    const r=carve(views); window.__tmApproxResult=r;
    $('captureModelBox').classList.remove('hidden'); drawModel(Number($('captureModelAz').value));
+   if(r.count>0&&typeof state!=='undefined'&&state.splat){
+     const cloud=[]; for(let i=0;i<r.count;i++){ cloud.push({x:r.xyz[3*i]*640,y:r.xyz[3*i+1]*640,z:r.xyz[3*i+2]*640,r:120,g:200,b:215,a:0.88}); }
+     state.splat.cloud=cloud; state.splat.isNativePly=false;
+     if(typeof switchStudioTab==='function') switchStudioTab('splat');
+   }
    return {status: r.count>0
      ? `Approximate model: ${r.count} voxels kept from ${views.length} photo(s). Silhouette threshold ${thr.toFixed(2)}. Angle labels are estimates, so the shape is coarse.`
      : 'No voxels survived. Check the silhouettes (background threshold) and the angle labels.'};
