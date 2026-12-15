@@ -957,6 +957,7 @@
         <label class="flex items-center gap-2 text-[11px] text-zinc-300"><input type="checkbox" id="captureDevMode" class="accent-sky-400" /> Development mode: allow generating with missing angles</label>
         <button type="button" id="btnCaptureGenerate" disabled class="w-full px-3 py-2 rounded-lg text-[11px] font-semibold bg-zinc-700 text-zinc-400 disabled:opacity-50">Generate (needs all 8 angles)</button>
         <div id="captureGenerateStatus" class="text-[10px] text-zinc-400">Not generated.</div>
+        <div id="captureModelBox" class="hidden rounded-lg bg-studio-bg border border-studio-border p-2 space-y-2"><canvas id="captureModelCanvas" width="320" height="320" class="w-full h-auto rounded"></canvas><label class="block text-[10px] text-zinc-400">Silhouette threshold <span id="captureThrVal">0.05</span><input id="captureThr" type="range" min="0.02" max="0.30" step="0.01" value="0.05" class="w-full" /></label><label class="block text-[10px] text-zinc-400">View azimuth <input id="captureModelAz" type="range" min="0" max="360" value="0" class="w-full" /></label></div>
         <div class="flex gap-2"><button type="button" id="btnCaptureReassess" class="flex-1 px-3 py-2 rounded-lg text-[11px] font-semibold bg-sky-400 text-zinc-950 hover:bg-sky-300">Reassess coverage</button><button type="button" id="btnCaptureClear" class="px-3 py-2 rounded-lg text-[11px] border border-studio-border text-zinc-300 hover:bg-zinc-800">Clear</button></div>
       </div>
       <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 shadow-xl space-y-3.5">
@@ -14988,12 +14989,108 @@
  $('reconstructionPhotoList').addEventListener('click',e=>{if(!e.target.matches('.capture-remove'))return;const row=e.target.closest('[data-photo]'),id=Number(row.dataset.photo),p=photos.find(x=>x.id===id);if(p)URL.revokeObjectURL(p.url);photos=photos.filter(x=>x.id!==id);render();});
  $('btnCaptureReassess').addEventListener('click',render);
  $('captureDevMode').addEventListener('change',render);
- $('btnCaptureGenerate').addEventListener('click',()=>{
+ $('btnCaptureGenerate').addEventListener('click',async()=>{
    const n=genCovered().size;
-   $('captureGenerateStatus').textContent=`Generate requested with ${photos.length} photo(s) across ${n} of 8 angle groups${n<8?' (development mode, missing angles allowed)':''}. No reconstruction engine is connected to this build yet, so no model was built.`;
+   $('captureGenerateStatus').textContent=`Building approximate model from ${photos.length} photo(s) across ${n} of 8 angle groups…`;
+   if(!window.__tmBuildApprox){ $('captureGenerateStatus').textContent='Model builder not loaded.'; return; }
+   const r=await window.__tmBuildApprox(photos.map(p=>({url:p.url,angle:p.angle})));
+   $('captureGenerateStatus').textContent=r.status;
  });
  $('btnCaptureClear').addEventListener('click',()=>{photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];render();});
  render();
+})();
+</script>
+
+<script id="tm-approx-carve-v1">
+(()=>{
+ const $=id=>document.getElementById(id);
+ const AZ={front:0,'front-right':45,right:90,'back-right':135,back:180,'back-left':225,left:270,'front-left':315};
+ const N=48, HALF=0.6;
+ const loadImg=url=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=url;});
+ const median=a=>{const t=a.slice().sort((p,q)=>p-q);return t[t.length>>1];};
+ function largest(m,w,h){
+   const lab=new Int32Array(w*h).fill(-1), q=new Int32Array(w*h); let best=-1,bestN=0,cur=0;
+   for(let s=0;s<w*h;s++){ if(!m[s]||lab[s]>=0) continue; let qh=0,qt=0,cnt=0; q[qt++]=s; lab[s]=cur;
+     while(qh<qt){ const p=q[qh++]; cnt++; const x=p%w,y=(p-x)/w;
+       if(x>0&&m[p-1]&&lab[p-1]<0){lab[p-1]=cur;q[qt++]=p-1;}
+       if(x<w-1&&m[p+1]&&lab[p+1]<0){lab[p+1]=cur;q[qt++]=p+1;}
+       if(y>0&&m[p-w]&&lab[p-w]<0){lab[p-w]=cur;q[qt++]=p-w;}
+       if(y<h-1&&m[p+w]&&lab[p+w]<0){lab[p+w]=cur;q[qt++]=p+w;} }
+     if(cnt>bestN){bestN=cnt;best=cur;} cur++; }
+   const out=new Uint8Array(w*h); if(best>=0) for(let i=0;i<w*h;i++) if(lab[i]===best) out[i]=1; return out;
+ }
+ function morph(m,w,h,r,erode){
+   // box dilation (erode=false) or erosion (erode=true) with radius r
+   const o=new Uint8Array(w*h);
+   for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+     let hit=erode?1:0;
+     for(let dy=-r;dy<=r&&(erode?hit:!hit);dy++){ const yy=y+dy; if(yy<0||yy>=h){ if(erode){hit=0;break;} continue; }
+       for(let dx=-r;dx<=r;dx++){ const xx=x+dx; const v=(xx<0||xx>=w)?0:m[yy*w+xx];
+         if(erode){ if(!v){hit=0;break;} } else if(v){hit=1;break;} } }
+     o[y*w+x]=hit;
+   }
+   return o;
+ }
+ function closeMask(m,w,h,r){ return morph(morph(m,w,h,r,false),w,h,r,true); }
+ function fillHoles(m,w,h){
+   const seen=new Uint8Array(w*h), q=new Int32Array(w*h); let qh=0,qt=0;
+   const push=p=>{ if(!seen[p]&&!m[p]){seen[p]=1;q[qt++]=p;} };
+   for(let x=0;x<w;x++){push(x);push((h-1)*w+x);} for(let y=0;y<h;y++){push(y*w);push(y*w+w-1);}
+   while(qh<qt){ const p=q[qh++], x=p%w, y=(p-x)/w; if(x>0)push(p-1); if(x<w-1)push(p+1); if(y>0)push(p-w); if(y<h-1)push(p+w); }
+   const out=new Uint8Array(w*h); for(let i=0;i<w*h;i++) out[i]=(m[i]||!seen[i])?1:0; return out;
+ }
+ function silhouette(im,thr=0.05){
+   const s=Math.min(1,320/Math.max(im.naturalWidth,im.naturalHeight));
+   const w=Math.round(im.naturalWidth*s), h=Math.round(im.naturalHeight*s);
+   const c=document.createElement('canvas'); c.width=w; c.height=h; const g=c.getContext('2d'); g.drawImage(im,0,0,w,h);
+   const d=g.getImageData(0,0,w,h).data;
+   const br=[],bg=[],bb=[];
+   for(let x=0;x<w;x++) for(const y of [0,h-1]){const i=(y*w+x)*4; br.push(d[i]); bg.push(d[i+1]); bb.push(d[i+2]);}
+   for(let y=0;y<h;y++) for(const x of [0,w-1]){const i=(y*w+x)*4; br.push(d[i]); bg.push(d[i+1]); bb.push(d[i+2]);}
+   const r0=median(br), g0=median(bg), b0=median(bb);
+   const raw=new Uint8Array(w*h);
+   for(let i=0;i<w*h;i++){ const dr=d[i*4]-r0, dg=d[i*4+1]-g0, db=d[i*4+2]-b0; raw[i]=Math.sqrt(dr*dr+dg*dg+db*db)/441>thr?1:0; }
+   return {w,h,mask:fillHoles(closeMask(largest(raw,w,h),w,h,4),w,h)};
+ }
+ function bbox(m,w,h){ let t=h,b=-1,l=w,r=-1; for(let y=0;y<h;y++)for(let x=0;x<w;x++) if(m[y*w+x]){ if(y<t)t=y; if(y>b)b=y; if(x<l)l=x; if(x>r)r=x; } return {t,b,l,r}; }
+ function carve(views){
+   const step=2*HALF/(N-1);
+   const V=views.map(v=>{ const bb=bbox(v.mask,v.w,v.h); const a=v.phi*Math.PI/180;
+     return {...v, sc:Math.max(1,bb.b-bb.t), cx:(bb.l+bb.r)/2, cy:(bb.t+bb.b)/2, c:Math.cos(a), s:Math.sin(a)}; });
+   const xs=[];
+   for(let i=0;i<N;i++){ const x=-HALF+i*step;
+     for(let j=0;j<N;j++){ const y=-HALF+j*step;
+       for(let k=0;k<N;k++){ const z=-HALF+k*step; let ok=true, seen=0;
+         for(const v of V){ const u=x*v.c - z*v.s; const px=Math.floor(v.cx+u*v.sc), py=Math.floor(v.cy-y*v.sc);
+           if(px<0||py<0||px>=v.w||py>=v.h||!v.mask[py*v.w+px]){ ok=false; break; }
+           seen++; }
+         if(ok&&seen>=2) xs.push(x,y,z); } } }
+   return {xyz:new Float32Array(xs), count:xs.length/3, views:V.length};
+ }
+ function drawModel(az){
+   const c=$('captureModelCanvas'), g=c.getContext('2d'); g.clearRect(0,0,c.width,c.height);
+   g.fillStyle='#08111a'; g.fillRect(0,0,c.width,c.height);
+   const r=window.__tmApproxResult; if(!r) return;
+   const a=az*Math.PI/180, ca=Math.cos(a), sa=Math.sin(a), S=c.width*0.42, pts=[];
+   for(let i=0;i<r.count;i++){ const x=r.xyz[3*i], y=r.xyz[3*i+1], z=r.xyz[3*i+2]; pts.push([x*ca - z*sa, y, x*sa + z*ca]); }
+   pts.sort((p,q)=>p[2]-q[2]);
+   for(const [u,y,d] of pts){ const sh=0.5+0.5*(d/HALF); g.fillStyle=`rgba(104,217,232,${(0.25+0.6*sh).toFixed(3)})`;
+     g.fillRect(c.width/2+u*S-1.5, c.height/2-y*S-1.5, 3, 3); }
+ }
+ window.__tmSilhouette=silhouette; window.__tmCarve=carve;
+ window.__tmBuildApprox=async(items,thr=Number($('captureThr')?.value||0.05))=>{
+   const views=[];
+   for(const it of items){ if(!it.angle||!(it.angle in AZ)) continue;
+     const s=silhouette(await loadImg(it.url),thr); views.push({w:s.w,h:s.h,mask:s.mask,phi:AZ[it.angle]}); }
+   if(views.length<2) return {status:'Assign at least two photos to angle groups before generating.'};
+   const r=carve(views); window.__tmApproxResult=r;
+   $('captureModelBox').classList.remove('hidden'); drawModel(Number($('captureModelAz').value));
+   return {status: r.count>0
+     ? `Approximate model: ${r.count} voxels kept from ${views.length} photo(s). Silhouette threshold ${thr.toFixed(2)}. Angle labels are estimates, so the shape is coarse.`
+     : 'No voxels survived. Check the silhouettes (background threshold) and the angle labels.'};
+ };
+ $('captureModelAz').addEventListener('input',e=>drawModel(Number(e.target.value)));
+ $('captureThr').addEventListener('input',e=>{$('captureThrVal').textContent=Number(e.target.value).toFixed(2);});
 })();
 </script>
 
