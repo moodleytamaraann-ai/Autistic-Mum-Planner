@@ -954,6 +954,9 @@
           <ul id="captureGapList" class="text-[10px] text-zinc-400 list-disc pl-4"><li>Add photographs to generate capture guidance.</li></ul>
           <p id="captureAssessmentNote" class="text-[10px] text-amber-300/90">This is a capture-plan assessment, not a measurement of reconstructed surface completeness.</p>
         </div>
+        <label class="flex items-center gap-2 text-[11px] text-zinc-300"><input type="checkbox" id="captureDevMode" class="accent-sky-400" /> Development mode: allow generating with missing angles</label>
+        <button type="button" id="btnCaptureGenerate" disabled class="w-full px-3 py-2 rounded-lg text-[11px] font-semibold bg-zinc-700 text-zinc-400 disabled:opacity-50">Generate (needs all 8 angles)</button>
+        <div id="captureGenerateStatus" class="text-[10px] text-zinc-400">Not generated.</div>
         <div class="flex gap-2"><button type="button" id="btnCaptureReassess" class="flex-1 px-3 py-2 rounded-lg text-[11px] font-semibold bg-sky-400 text-zinc-950 hover:bg-sky-300">Reassess coverage</button><button type="button" id="btnCaptureClear" class="px-3 py-2 rounded-lg text-[11px] border border-studio-border text-zinc-300 hover:bg-zinc-800">Clear</button></div>
       </div>
       <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 shadow-xl space-y-3.5">
@@ -14959,6 +14962,14 @@
  const angles=[['front','Front'],['back','Back'],['left','Left'],['right','Right'],['front-left','Front-left'],['front-right','Front-right'],['back-left','Back-left'],['back-right','Back-right']];
  let photos=[],nextId=1; const $=id=>document.getElementById(id);
  const escapeHtml=s=>String(s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));
+ function genCovered(){return new Set(photos.map(p=>p.angle).filter(Boolean));}
+ function updateGenerate(){
+   const dev=$('captureDevMode').checked, n=genCovered().size, btn=$('btnCaptureGenerate');
+   const ok=photos.length>0&&(dev||n===8);
+   btn.disabled=!ok;
+   btn.textContent=dev?`Generate (development, ${n} / 8 angles)`:'Generate (needs all 8 angles)';
+   btn.className='w-full px-3 py-2 rounded-lg text-[11px] font-semibold disabled:opacity-50 '+(ok?'bg-sky-400 text-zinc-950 hover:bg-sky-300':'bg-zinc-700 text-zinc-400');
+ }
  function render(){
    const covered=new Set(photos.map(p=>p.angle).filter(Boolean));
    $('capturePhotoCount').textContent=photos.length; $('captureAngleCount').textContent=`${covered.size} / 8`;
@@ -14970,11 +14981,17 @@
    const missing=angles.filter(([v])=>!covered.has(v));
    $('captureGapList').innerHTML=photos.length? (missing.length?missing.map(([v,l])=>`<li>Capture a ${l.toLowerCase()} view with clear overlap against neighbouring views.</li>`).join(''):'<li>All eight directional groups have at least one assigned photograph.</li>'):'<li>Add photographs to generate capture guidance.</li>';
    $('captureAssessmentNote').textContent=photos.length?'Coverage counts assigned direction groups only. Check focus, lighting, overlap and subject visibility; this panel does not infer geometry or validate a mesh.':'This is a capture-plan assessment, not a measurement of reconstructed surface completeness.';
+ updateGenerate();
  }
  input.addEventListener('change',e=>{for(const f of Array.from(e.target.files||[])){if(!f.type.startsWith('image/'))continue;photos.push({id:nextId++,file:f,url:URL.createObjectURL(f),angle:''});}input.value='';render();});
  $('reconstructionPhotoList').addEventListener('change',e=>{if(!e.target.matches('.capture-angle-select'))return;const row=e.target.closest('[data-photo]'),p=photos.find(x=>x.id===Number(row.dataset.photo));if(p){p.angle=e.target.value;render();}});
  $('reconstructionPhotoList').addEventListener('click',e=>{if(!e.target.matches('.capture-remove'))return;const row=e.target.closest('[data-photo]'),id=Number(row.dataset.photo),p=photos.find(x=>x.id===id);if(p)URL.revokeObjectURL(p.url);photos=photos.filter(x=>x.id!==id);render();});
  $('btnCaptureReassess').addEventListener('click',render);
+ $('captureDevMode').addEventListener('change',render);
+ $('btnCaptureGenerate').addEventListener('click',()=>{
+   const n=genCovered().size;
+   $('captureGenerateStatus').textContent=`Generate requested with ${photos.length} photo(s) across ${n} of 8 angle groups${n<8?' (development mode, missing angles allowed)':''}. No reconstruction engine is connected to this build yet, so no model was built.`;
+ });
  $('btnCaptureClear').addEventListener('click',()=>{photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];render();});
  render();
 })();
