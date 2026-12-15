@@ -928,6 +928,34 @@
     </div>
 
     <aside class="studio-inspector-rack lg:col-span-4 flex flex-col gap-4">
+      <!-- RESTORED: MULTI-VIEW CAPTURE & COVERAGE ASSESSMENT -->
+      <div id="reconstructionCapturePanel" class="bg-studio-panel border border-sky-400/30 rounded-2xl p-4 shadow-xl space-y-3.5">
+        <div class="flex items-start justify-between gap-2">
+          <div><h3 class="text-xs font-semibold uppercase tracking-wider text-sky-300">Reconstruction Capture Assessment</h3>
+          <p class="text-[10px] text-zinc-400 mt-1">Build a multi-angle photo set before reconstruction.</p></div>
+          <span id="captureStatusPill" class="text-[10px] px-2 py-1 rounded-full bg-amber-400/10 text-amber-300 border border-amber-400/30">Awaiting images</span>
+        </div>
+        <label class="block rounded-xl border border-dashed border-sky-400/40 bg-sky-400/5 p-4 text-center cursor-pointer hover:bg-sky-400/10 transition">
+          <span class="block text-sm font-semibold text-sky-200">＋ Add reconstruction photographs</span>
+          <span class="block text-[10px] text-zinc-400 mt-1">Select multiple overlapping photos of the same subject</span>
+          <input id="reconstructionPhotoInput" type="file" accept="image/*" multiple class="hidden" />
+        </label>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="bg-studio-card rounded-lg p-2"><div class="text-[10px] text-zinc-400">Photos added</div><div id="capturePhotoCount" class="text-lg font-semibold text-white">0</div></div>
+          <div class="bg-studio-card rounded-lg p-2"><div class="text-[10px] text-zinc-400">Angle groups covered</div><div id="captureAngleCount" class="text-lg font-semibold text-white">0 / 8</div></div>
+        </div>
+        <div><div class="flex justify-between text-[10px] text-zinc-400 mb-1"><span>Capture-angle coverage</span><span id="captureCoveragePct">0%</span></div><div class="h-2 rounded-full bg-zinc-800 overflow-hidden"><div id="captureCoverageBar" class="h-full bg-sky-400 rounded-full" style="width:0%"></div></div></div>
+        <div id="captureAngleGrid" class="grid grid-cols-4 gap-1.5">
+          <div data-angle="front" class="capture-angle">Front</div><div data-angle="back" class="capture-angle">Back</div><div data-angle="left" class="capture-angle">Left</div><div data-angle="right" class="capture-angle">Right</div><div data-angle="front-left" class="capture-angle">Front-L</div><div data-angle="front-right" class="capture-angle">Front-R</div><div data-angle="back-left" class="capture-angle">Back-L</div><div data-angle="back-right" class="capture-angle">Back-R</div>
+        </div>
+        <div id="reconstructionPhotoList" class="space-y-2 max-h-56 overflow-y-auto"></div>
+        <div class="rounded-xl bg-studio-card border border-studio-border p-3 space-y-1.5">
+          <div class="text-[11px] font-semibold text-zinc-200">What is still required</div>
+          <ul id="captureGapList" class="text-[10px] text-zinc-400 list-disc pl-4"><li>Add photographs to generate capture guidance.</li></ul>
+          <p id="captureAssessmentNote" class="text-[10px] text-amber-300/90">This is a capture-plan assessment, not a measurement of reconstructed surface completeness.</p>
+        </div>
+        <div class="flex gap-2"><button type="button" id="btnCaptureReassess" class="flex-1 px-3 py-2 rounded-lg text-[11px] font-semibold bg-sky-400 text-zinc-950 hover:bg-sky-300">Reassess coverage</button><button type="button" id="btnCaptureClear" class="px-3 py-2 rounded-lg text-[11px] border border-studio-border text-zinc-300 hover:bg-zinc-800">Clear</button></div>
+      </div>
       <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 shadow-xl space-y-3.5">
         <h3 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Spark Shader FX &amp; Reconstruction</h3>
         <div class="grid grid-cols-2 gap-2.5">
@@ -14918,6 +14946,37 @@
   async function sha256(text){const bytes=new TextEncoder().encode(text);const digest=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');}
   contributeBtn.addEventListener('click',async()=>{if(!connected)return;const title=$('tmNdbContributionTitle').value.trim(),content=$('tmNdbContributionContent').value.trim();if(!title||!content){$('tmNdbContributionStatus').textContent='A title and substantive content are required.';return;}contributeBtn.disabled=true;$('tmNdbContributionStatus').textContent='Preparing provenance and submitting provisional contribution...';try{const contributionId='TMMS:'+Date.now()+':'+crypto.randomUUID();const contentObj={text:content,application:'TM Motion Studio',application_version:'v13',capture_mode:'user_submitted',evidence_class:$('tmNdbEvidence').value};const contentHash=await sha256(JSON.stringify(contentObj));const payload={contribution_id:contributionId,project_id:'THINK_MECHANICS_MOTION_STUDIO',submitted_by:'TM_MOTION_STUDIO_USER',source:{source_type:'application',source_name:'TM Motion Studio v13',source_version:'v13',content_hash:contentHash,metadata:{app_id:APP_ID,connector_protocol:'tm-neural-connector-v2',submitted_at:new Date().toISOString()}},items:[{item_id:contributionId+':ITEM:001',item_type:$('tmNdbContributionType').value,domain:'AETHERFORGE',canonical_name:title,content:contentObj,evidence_class:$('tmNdbEvidence').value,derivation_method:'USER_SUBMITTED_FROM_TM_MOTION_STUDIO',source_locator:$('tmNdbSourceLocator').value.trim()||'TM Motion Studio / Settings / Neural Database',evidence_notes:'Submitted by a user through the Motion Studio connector; requires review.'}]};const result=await request('/v1/contributions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const first=(result.items||[])[0]||{};$('tmNdbContributionStatus').textContent=(result.status||'ACCEPTED')+' · '+(first.lifecycle_state||'PROVISIONAL')+' · '+(first.item_id||contributionId);$('tmNdbContributionTitle').value='';$('tmNdbContributionContent').value='';}catch(e){$('tmNdbContributionStatus').textContent='Contribution not accepted: '+e.message;}finally{contributeBtn.disabled=!connected;}});
   setState(false,'Enter the existing API bearer token, then connect. Token is held in memory only.');
+})();
+</script>
+
+
+<style>
+#reconstructionCapturePanel .capture-angle{font-size:9px;text-align:center;padding:7px 2px;border:1px solid #39434d;border-radius:7px;color:#9aa5b1;background:#1b1f23}#reconstructionCapturePanel .capture-angle.is-covered{border-color:#34d399;color:#a7f3d0;background:rgba(52,211,153,.10)}#reconstructionPhotoList .capture-photo{display:grid;grid-template-columns:42px minmax(0,1fr) 112px 24px;gap:7px;align-items:center;background:#1b1f23;border:1px solid #2c3238;border-radius:8px;padding:6px}#reconstructionPhotoList img{width:42px;height:42px;object-fit:cover;border-radius:5px}#reconstructionPhotoList .capture-angle-select{min-width:0;width:100%;font-size:10px;background:#0e1012;color:#e2e8f0;border:1px solid #39434d;border-radius:6px;padding:5px}
+</style>
+<script>
+(()=>{
+ const input=document.getElementById('reconstructionPhotoInput'); if(!input)return;
+ const angles=[['front','Front'],['back','Back'],['left','Left'],['right','Right'],['front-left','Front-left'],['front-right','Front-right'],['back-left','Back-left'],['back-right','Back-right']];
+ let photos=[],nextId=1; const $=id=>document.getElementById(id);
+ const escapeHtml=s=>String(s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));
+ function render(){
+   const covered=new Set(photos.map(p=>p.angle).filter(Boolean));
+   $('capturePhotoCount').textContent=photos.length; $('captureAngleCount').textContent=`${covered.size} / 8`;
+   const pct=Math.round(covered.size/8*100); $('captureCoveragePct').textContent=pct+'%'; $('captureCoverageBar').style.width=pct+'%';
+   $('captureStatusPill').textContent=photos.length===0?'Awaiting images':covered.size===8?'All angle groups assigned':'Capture gaps identified';
+   $('captureStatusPill').className='text-[10px] px-2 py-1 rounded-full border '+(covered.size===8?'bg-emerald-400/10 text-emerald-300 border-emerald-400/30':'bg-amber-400/10 text-amber-300 border-amber-400/30');
+   document.querySelectorAll('#captureAngleGrid [data-angle]').forEach(el=>el.classList.toggle('is-covered',covered.has(el.dataset.angle)));
+   $('reconstructionPhotoList').innerHTML=photos.map(p=>`<div class="capture-photo" data-photo="${p.id}"><img src="${p.url}" alt=""><div class="min-w-0"><div class="text-[10px] text-zinc-200 truncate" title="${escapeHtml(p.file.name)}">${escapeHtml(p.file.name)}</div><div class="text-[9px] text-zinc-500">${(p.file.size/1048576).toFixed(1)} MB</div></div><select class="capture-angle-select" aria-label="Capture angle for ${escapeHtml(p.file.name)}"><option value="">Assign angle…</option>${angles.map(([v,l])=>`<option value="${v}" ${p.angle===v?'selected':''}>${l}</option>`).join('')}</select><button type="button" class="capture-remove text-zinc-400 hover:text-rose-300" title="Remove photo">×</button></div>`).join('');
+   const missing=angles.filter(([v])=>!covered.has(v));
+   $('captureGapList').innerHTML=photos.length? (missing.length?missing.map(([v,l])=>`<li>Capture a ${l.toLowerCase()} view with clear overlap against neighbouring views.</li>`).join(''):'<li>All eight directional groups have at least one assigned photograph.</li>'):'<li>Add photographs to generate capture guidance.</li>';
+   $('captureAssessmentNote').textContent=photos.length?'Coverage counts assigned direction groups only. Check focus, lighting, overlap and subject visibility; this panel does not infer geometry or validate a mesh.':'This is a capture-plan assessment, not a measurement of reconstructed surface completeness.';
+ }
+ input.addEventListener('change',e=>{for(const f of Array.from(e.target.files||[])){if(!f.type.startsWith('image/'))continue;photos.push({id:nextId++,file:f,url:URL.createObjectURL(f),angle:''});}input.value='';render();});
+ $('reconstructionPhotoList').addEventListener('change',e=>{if(!e.target.matches('.capture-angle-select'))return;const row=e.target.closest('[data-photo]'),p=photos.find(x=>x.id===Number(row.dataset.photo));if(p){p.angle=e.target.value;render();}});
+ $('reconstructionPhotoList').addEventListener('click',e=>{if(!e.target.matches('.capture-remove'))return;const row=e.target.closest('[data-photo]'),id=Number(row.dataset.photo),p=photos.find(x=>x.id===id);if(p)URL.revokeObjectURL(p.url);photos=photos.filter(x=>x.id!==id);render();});
+ $('btnCaptureReassess').addEventListener('click',render);
+ $('btnCaptureClear').addEventListener('click',()=>{photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];render();});
+ render();
 })();
 </script>
 
