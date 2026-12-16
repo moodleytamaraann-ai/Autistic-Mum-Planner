@@ -1034,10 +1034,13 @@ def _estimate_calibrated_poses(views_data: list[dict], kb=None) -> dict | None:
         n0 = (K0_inv @ np.hstack([p0, np.ones((len(p0), 1))]).T).T[:, :2]
         nj = (vj["K_inv"] @ np.hstack([pj, np.ones((len(pj), 1))]).T).T[:, :2]
         thresh_norm = 1.5 / float(max(K0[0, 0], vj["K"][0, 0]))
-        E, mask_e = cv2.findEssentialMat(n0, nj, focal=1.0, pp=(0.0, 0.0), method=cv2.RANSAC, prob=0.999, threshold=thresh_norm)
-        if E is None:
-            continue
-        n_p, R, t, mask_p = cv2.recoverPose(E, n0, nj, focal=1.0, pp=(0.0, 0.0), mask=mask_e)
+        try:
+            E, mask_e = cv2.findEssentialMat(n0, nj, focal=1.0, pp=(0.0, 0.0), method=cv2.RANSAC, prob=0.999, threshold=thresh_norm)
+            if E is None:
+                continue
+            n_p, R, t, mask_p = cv2.recoverPose(E, n0, nj, focal=1.0, pp=(0.0, 0.0), mask=mask_e)
+        except cv2.error:
+            continue  # degenerate pair (too few or collinear matches): skip it instead of aborting the run
         ang = float(np.degrees(np.arccos(np.clip((np.trace(R) - 1.0) * 0.5, -1.0, 1.0))))
         in_p = mask_p.ravel().astype(bool)
         if ang > max_ang or n_p < min_inl or not np.any(in_p):
