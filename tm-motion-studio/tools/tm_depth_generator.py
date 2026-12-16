@@ -873,7 +873,14 @@ def process_video(
 
 
 
-def _build_native_intrinsics(w: int, h: int, focal_mult: float = 1.15) -> np.ndarray:
+# Focal length when a photo has no focal metadata: f = FOCAL_MULT * longer side.
+# 0.75 matches a typical phone wide lens (~65-70 deg across the long side). The old 1.15 was a
+# narrow ~46 deg lens, about 1.5x too long. Mouse renders (24 deg vertical) need 1.09.
+FOCAL_MULT = 0.75
+
+def _build_native_intrinsics(w: int, h: int, focal_mult: float | None = None) -> np.ndarray:
+    if focal_mult is None:
+        focal_mult = FOCAL_MULT
     f_px = focal_mult * float(max(w, h))
     return np.array([[f_px, 0.0, w * 0.5], [0.0, f_px, h * 0.5], [0.0, 0.0, 1.0]], dtype=np.float64)
 
@@ -2538,9 +2545,13 @@ def main() -> None:
     parser.add_argument("--sync-drive-id", help="Sync latest SQLite KB from Google Drive file ID before running")
     parser.add_argument("--sync-url", help="Sync latest SQLite KB from direct HTTP/HTTPS URL before running")
     parser.add_argument("--max-points", type=int, help="Override max point cloud vertex budget (default 550000)")
+    parser.add_argument("--focal-mult", type=float, default=None, help="Focal length as a multiple of the longer image side (default 0.75; mouse renders need 1.09)")
     parser.add_argument("--serve", action="store_true", help="Start persistent local HTTP Render Server for Studio v13")
     parser.add_argument("--port", type=int, default=8765, help="Port for local Render Server (default 8765)")
     args = parser.parse_args()
+    global FOCAL_MULT
+    if args.focal_mult is not None:
+        FOCAL_MULT = args.focal_mult
 
     target_db = Path(args.db) if args.db else UNIFIED_DB_PATH
     if args.sync_drive_id or args.sync_url:
