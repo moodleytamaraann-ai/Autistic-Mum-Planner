@@ -287,79 +287,6 @@ def compute_video_parallax_depth(
     return np.clip(d_guided, 0.0, 1.0).astype(np.float32), conf
 
 
-def segment_subject(rgb: np.ndarray) -> np.ndarray:
-    """
-    Deterministic subject segmentation (no learned model).
-    1. Border colour model: pixels near the image edge are treated as backdrop.
-    2. Saliency = colour distance from the backdrop colour + edge energy.
-    3. Otsu split of saliency gives a probable subject; an area-weighted centre seed picks the object.
-    4. GrabCut refines that seed with a colour model of subject and backdrop, then keeps the
-       component holding the seed and fills its holes. Runs at ~384 px and is upsampled.
-    """
-    h, w = rgb.shape[:2]
-    s = 384.0 / max(h, w)
-    sw, sh = max(64, int(round(w * s))), max(64, int(round(h * s)))
-    small = cv2.resize(rgb, (sw, sh), interpolation=cv2.INTER_AREA)
-    f = small.astype(np.float32) / 255.0
-
-    b = max(4, min(sw, sh) // 12)
-    border = np.concatenate([f[:b].reshape(-1, 3), f[-b:].reshape(-1, 3),
-                             f[:, :b].reshape(-1, 3), f[:, -b:].reshape(-1, 3)], axis=0)
-    # Backdrop = several colours (k-means on the border), so a table and a wall both count as backdrop.
-    kcount = 4 if len(border) > 64 else 1
-    if kcount > 1:
-        crit = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.5)
-        _, _, centres = cv2.kmeans(border.astype(np.float32), kcount, None, crit, 3, cv2.KMEANS_PP_CENTERS)
-    else:
-        centres = np.median(border, axis=0, keepdims=True)
-    dist = np.min(np.stack([np.linalg.norm(f - c.reshape(1, 1, 3), axis=-1) for c in centres], 0), 0)
-
-    gray = cv2.cvtColor(small, cv2.COLOR_RGB2GRAY).astype(np.float32) / 255.0
-    edge = np.hypot(cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3), cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3))
-    edge = cv2.GaussianBlur(edge, (5, 5), 0)
-    sal = dist / max(float(np.percentile(dist, 99)), 1e-6) + 0.5 * edge / max(float(np.percentile(edge, 99)), 1e-6)
-    sal = np.clip(sal, 0, 2).astype(np.float32)
-    sal8 = np.clip(sal / 2.0 * 255, 0, 255).astype(np.uint8)
-    otsu, _ = cv2.threshold(sal8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    prob_fg = (sal8 > otsu).astype(np.uint8)
-
-    yy, xx = np.mgrid[0:sh, 0:sw].astype(np.float32)
-    cx, cy = sw * 0.5, sh * 0.5
-    centre_w = np.exp(-(((xx - cx) / (sw * 0.35)) ** 2 + ((yy - cy) / (sh * 0.4)) ** 2))
-    cand = (prob_fg > 0).astype(np.uint8)
-    n, lab, stats, cents = cv2.connectedComponentsWithStats(cand, connectivity=8)
-    if n <= 1:
-        return np.ones((h, w), dtype=bool)
-    score = [(float(stats[i, cv2.CC_STAT_AREA]) * float(centre_w[lab == i].mean()) if i > 0 else -1.0) for i in range(n)]
-    seed = int(np.argmax(score))
-    seed_mask = (lab == seed)
-
-    gc = np.full((sh, sw), cv2.GC_PR_BGD, np.uint8)
-    gc[prob_fg > 0] = cv2.GC_PR_FGD
-    dil = cv2.dilate(seed_mask.astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool)
-    eroded = cv2.erode(seed_mask.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)
-    gc[dil] = cv2.GC_PR_FGD
-    gc[eroded] = cv2.GC_FGD
-    gc[:b, :] = cv2.GC_BGD; gc[-b:, :] = cv2.GC_BGD; gc[:, :b] = cv2.GC_BGD; gc[:, -b:] = cv2.GC_BGD
-    bgd, fgd = np.zeros((1, 65), np.float64), np.zeros((1, 65), np.float64)
-    cv2.grabCut(small, gc, None, bgd, fgd, 6, cv2.GC_INIT_WITH_MASK)
-    fg = ((gc == cv2.GC_FGD) | (gc == cv2.GC_PR_FGD)).astype(np.uint8)
-
-    n2, lab2, st2, _ = cv2.connectedComponentsWithStats(fg, connectivity=8)
-    if n2 > 1:
-        counts = np.bincount(lab2[seed_mask & (fg > 0)].ravel(), minlength=n2) if (seed_mask & (fg > 0)).any() else np.zeros(n2, int)
-        counts[0] = -1
-        keep_id = int(np.argmax(counts)) if counts.max() > 0 else int(np.argmax(st2[1:, cv2.CC_STAT_AREA]) + 1)
-        fg = (lab2 == keep_id).astype(np.uint8)
-    # fill holes (flood the backdrop from the border; anything not reached is the subject)
-    inv = (1 - fg).astype(np.uint8)
-    flood = inv.copy(); ff = np.zeros((sh + 2, sw + 2), np.uint8)
-    cv2.floodFill(flood, ff, (0, 0), 2)
-    fg = np.where(flood == 2, 0, 1).astype(np.uint8)
-    full = cv2.resize(fg, (w, h), interpolation=cv2.INTER_NEAREST).astype(bool)
-    return full
-
-
 def compute_adaptive_fg_mask(
     luma_srgb: np.ndarray, base_floor: float, use_grabcut: bool = False, rgb: np.ndarray | None = None
 ) -> np.ndarray:
@@ -402,8 +329,8 @@ def compute_adaptive_fg_mask(
         # the subject. Keeping the whole frame flattened the subject into the room, so isolate it with
         # GrabCut instead (use --keep-bg to keep the whole frame).
         if bg_std > 0.085:
-            mask = segment_subject(rgb)
-            use_grabcut = False  # already segmented
+            mask = np.ones((h, w), dtype=bool)
+            use_grabcut = True
         else:
             dist_all = np.linalg.norm(rgb_f - bg_rgb, axis=-1)
             dist_top = np.linalg.norm(rgb_f - bg_top, axis=-1)
@@ -448,10 +375,17 @@ def compute_adaptive_fg_mask(
             mask = trimmed
 
     if use_grabcut and rgb is not None:
-        # --grabcut: segment the subject explicitly (colour/edge seed + GrabCut refinement)
-        seg = segment_subject(rgb)
-        if np.count_nonzero(seg) > 500:
-            mask = seg
+        scale = 320.0 / max(h, w)
+        sw, sh = max(32, int(w * scale)), max(32, int(h * scale))
+        small = cv2.resize(rgb, (sw, sh))
+        gc_mask = np.zeros((sh, sw), np.uint8)
+        rect = (int(sw * 0.08), int(sh * 0.06), int(sw * 0.84), int(sh * 0.88))
+        bgd, fgd = np.zeros((1, 65), np.float64), np.zeros((1, 65), np.float64)
+        cv2.grabCut(small, gc_mask, rect, bgd, fgd, 2, cv2.GC_INIT_WITH_RECT)
+        fg_small = np.where((gc_mask == 1) | (gc_mask == 3), 1, 0).astype(np.uint8)
+        fg_full = cv2.resize(fg_small, (w, h), interpolation=cv2.INTER_NEAREST).astype(bool)
+        if np.count_nonzero(fg_full) > 500:
+            mask = mask & fg_full
 
     if np.count_nonzero(mask) < 500:
         mask = np.ones((h, w), dtype=bool)
