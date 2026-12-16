@@ -15215,7 +15215,8 @@
    $('captureAssessmentNote').textContent=photos.length?'Coverage counts assigned direction groups only. Check focus, lighting, overlap and subject visibility; this panel does not infer geometry or validate a mesh.':'This is a capture-plan assessment, not a measurement of reconstructed surface completeness.';
  updateGenerate();
  }
- input.addEventListener('change',e=>{for(const f of Array.from(e.target.files||[])){if(!f.type.startsWith('image/'))continue;photos.push({id:nextId++,file:f,url:URL.createObjectURL(f),angle:''});}input.value='';render();});
+ const IMG_EXT=/\.(jpe?g|png|webp|gif|bmp)$/i; let skipped=[];
+input.addEventListener('change',e=>{skipped=[];for(const f of Array.from(e.target.files||[])){const ok=!/\.(heic|heif)$/i.test(f.name)&&((f.type&&f.type.startsWith('image/'))||(!f.type&&IMG_EXT.test(f.name)));if(!ok){skipped.push(f.name);continue;}photos.push({id:nextId++,file:f,url:URL.createObjectURL(f),angle:''});}input.value='';render();if(skipped.length){$('captureAssessmentNote').textContent='Skipped '+skipped.length+' file(s) that are not images the browser can read: '+skipped.join(', ')+'. Export HEIC photos as JPG.';}});
  $('reconstructionPhotoList').addEventListener('change',e=>{if(!e.target.matches('.capture-angle-select'))return;const row=e.target.closest('[data-photo]'),p=photos.find(x=>x.id===Number(row.dataset.photo));if(p){p.angle=e.target.value;render();}});
  $('reconstructionPhotoList').addEventListener('click',e=>{if(!e.target.matches('.capture-remove'))return;const row=e.target.closest('[data-photo]'),id=Number(row.dataset.photo),p=photos.find(x=>x.id===id);if(p)URL.revokeObjectURL(p.url);photos=photos.filter(x=>x.id!==id);render();});
  $('btnCaptureReassess').addEventListener('click',render);
