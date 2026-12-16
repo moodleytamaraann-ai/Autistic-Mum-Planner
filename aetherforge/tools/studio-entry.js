@@ -3,3 +3,4 @@
 export { World, DT, RUNTIME_VERSION } from '../src/runtime/ScriptRuntime.js';
 export { LIBRARY } from '../src/scripts/library.js';
 export { BRAIN_RECORD } from '../src/scripts/brainRecord.js';
+export { NEURAL_DB } from '../src/scripts/neuralDb.js';
